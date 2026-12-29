@@ -1,0 +1,8 @@
+[Unit]
+Description=Restore the network connection when it is lost
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/net-guard
+TimeoutStartSec=90

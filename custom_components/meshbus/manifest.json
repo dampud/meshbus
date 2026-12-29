@@ -1,0 +1,13 @@
+{
+  "domain": "meshbus",
+  "name": "MeshBus",
+  "codeowners": ["@dampud"],
+  "config_flow": true,
+  "documentation": "https://github.com/dampud/meshbus",
+  "integration_type": "device",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/dampud/meshbus/issues",
+  "requirements": [],
+  "version": "0.1.0",
+  "zeroconf": ["_meshbus._tcp.local."]
+}

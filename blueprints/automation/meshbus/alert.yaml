@@ -1,0 +1,50 @@
+blueprint:
+  name: MeshBus alert
+  description: Send a message when a MeshBus device stops working or loses the network, and when it recovers.
+  domain: automation
+  source_url: https://github.com/dampud/meshbus/blob/main/blueprints/automation/meshbus/alert.yaml
+  input:
+    problem:
+      name: Problem sensor
+      selector:
+        entity:
+          filter:
+            - integration: meshbus
+              domain: binary_sensor
+    target:
+      name: Notify
+      selector:
+        entity:
+          filter:
+            - domain: notify
+    minutes:
+      name: Wait before alerting
+      description: Short dropouts fix themselves.
+      default: 15
+      selector:
+        number:
+          min: 1
+          max: 240
+          unit_of_measurement: min
+mode: queued
+triggers:
+  - trigger: state
+    entity_id: !input problem
+    to: "on"
+    for:
+      minutes: !input minutes
+    id: problem
+  - trigger: state
+    entity_id: !input problem
+    from: "on"
+    to: "off"
+    id: recovered
+actions:
+  - action: notify.send_message
+    target:
+      entity_id: !input target
+    data:
+      title: MeshBus
+      message: >-
+        {% if trigger.id == 'problem' %}Problem: {{ trigger.to_state.attributes.checks | join(', ') }}
+        {%- else %}OK{% endif %}

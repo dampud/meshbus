@@ -1,0 +1,87 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "MeshBus",
+        "description": "Enter the address if the device was not discovered.",
+        "data": {
+          "host": "Address"
+        }
+      },
+      "pair": {
+        "title": "MeshBus {serial}",
+        "description": "The password is on the device label.",
+        "data": {
+          "password": "Password"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Connect again",
+        "description": "The password is on the device label.",
+        "data": {
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the device.",
+      "invalid_auth": "Wrong password.",
+      "too_many_attempts": "Too many attempts. Wait a minute."
+    },
+    "abort": {
+      "already_configured": "This device is already added.",
+      "already_in_progress": "Setup is already in progress.",
+      "cannot_connect": "Cannot connect to the device.",
+      "reauth_successful": "Connected again."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Meters",
+        "menu_options": {
+          "add_meter": "Add a meter",
+          "remove_meter": "Remove a meter"
+        }
+      },
+      "add_meter": {
+        "title": "Add a meter",
+        "description": "Pick the number printed on your meter, or type it.",
+        "data": {
+          "id": "Meter number",
+          "name": "Name",
+          "key": "AES key"
+        },
+        "data_description": {
+          "key": "32 characters, from your supplier. Leave empty if the meter does not encrypt."
+        }
+      },
+      "remove_meter": {
+        "title": "Remove a meter",
+        "data": {
+          "id": "Meter"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the device.",
+      "unknown": "The device rejected these values.",
+      "err_id": "The number has 8 characters: digits and letters a–f.",
+      "err_key": "The key has 32 characters: digits and letters A–F.",
+      "err_name": "Enter a name of up to 40 characters.",
+      "err_name_used": "This name is already in use."
+    },
+    "abort": {
+      "cannot_connect": "Cannot connect to the device.",
+      "no_meters": "The device has no meters."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      }
+    }
+  }
+}

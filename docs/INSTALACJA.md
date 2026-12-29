@@ -1,0 +1,41 @@
+# MeshBus: pierwsze uruchomienie
+
+Instrukcja dla osoby, która dostała gotowe urządzenie z etykietą.
+
+## Podłączenie
+
+1. **Najpierw przykręć antenę**, dopiero potem podłącz zasilanie. Nadawanie bez anteny może zniszczyć radio.
+2. Podłącz zasilacz i poczekaj 2 minuty.
+3. W telefonie połącz się z siecią Wi-Fi `MeshBus-XXXX`. Hasło jest na etykiecie, możesz też zeskanować kod QR.
+4. Strona otworzy się sama. Jeśli nie, wpisz w przeglądarce `http://10.42.0.1`.
+5. Wybierz domowe Wi-Fi, wpisz hasło i naciśnij **Połącz**. Sieć `MeshBus-XXXX` zniknie.
+6. Wróć do domowego Wi-Fi i otwórz `http://meshbus-XXXX.local`. Zaloguj się hasłem z etykiety.
+
+Jeśli po 2 minutach sieć `MeshBus-XXXX` pojawi się znowu, hasło do Wi-Fi było błędne. Powtórz kroki 3–5.
+
+## Liczniki
+
+1. Otwórz zakładkę **Liczniki**. Na liście pojawiają się liczniki w zasięgu, niektóre dopiero po kilku godzinach.
+2. Znajdź numer ze swojego licznika i naciśnij **Dodaj**.
+3. Wpisz nazwę i klucz AES. Klucz podaje dostawca prądu, wody lub gazu, zwykle na wniosek. Jeśli licznik nie szyfruje
+   danych, zostaw to pole puste.
+
+## Meshtastic
+
+1. Otwórz zakładkę **Meshtastic** i naciśnij **Wczytaj ustawienia**.
+2. Wpisz nazwę węzła, wybierz region `EU_868` i tryb sieci taki jak u innych w okolicy (np. `LONG_FAST` albo `MEDIUM_FAST`).
+3. Zaznacz, że antena jest podłączona, i zapisz.
+
+## Home Assistant
+
+1. W HACS dodaj repozytorium `https://github.com/dampud/meshbus` typu *Integracja* i zainstaluj **MeshBus**.
+2. Uruchom Home Assistant ponownie.
+3. Wejdź w **Ustawienia → Urządzenia oraz usługi**. Urządzenie będzie w sekcji *Wykryto*. Wpisz hasło z etykiety.
+4. Jeśli się nie pojawi, dodaj integrację MeshBus ręcznie i podaj adres IP urządzenia.
+
+## Gdy coś nie działa
+
+Otwórz zakładkę **Stan**: pokazuje, co się zepsuło i co zrobić. Po zmianie routera lub hasła do Wi-Fi poczekaj ok. 12 minut.
+Urządzenie znów otworzy na 5 minut sieć `MeshBus-XXXX`.
+
+Raport dla osoby, która Ci pomaga, pobierzesz w zakładce **Pomoc**.

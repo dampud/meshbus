@@ -1,0 +1,83 @@
+#!/bin/sh
+# net-guard: bring the network back when NetworkManager has given up.
+#
+# Run once a minute (net-guard.timer). A check passes when the default gateway
+# answers a ping or, if it drops pings, when it still answers ARP.
+# Consecutive failures escalate:
+#   3, 6, 9    ask NetworkManager to connect again
+#   10         power-cycle the Wi-Fi radio and restart NetworkManager
+#   20         reboot, at most once every REBOOT_GAP_S
+#   then every 5th failure: connect again
+set -u
+
+STATE_DIR=${NET_GUARD_STATE:-/run/net-guard}
+KEEP_DIR=${NET_GUARD_KEEP:-/var/lib/net-guard}
+AP_FLAG=${NET_GUARD_AP_FLAG:-/run/meshbus/ap-active}
+IFACE=${NET_GUARD_IFACE:-wlan0}
+REBOOT_GAP_S=${NET_GUARD_REBOOT_GAP_S:-21600}
+
+mkdir -p "$STATE_DIR" "$KEEP_DIR"
+
+say() { echo "net-guard: $*"; }
+
+number_in() {
+    n=$(cat "$1" 2>/dev/null)
+    case $n in ''|*[!0-9]*) echo 0 ;; *) echo "$n" ;; esac
+}
+
+online() {
+    route=$(ip -4 route show default 2>/dev/null | head -n 1)
+    gw=$(echo "$route" | sed -n 's/.* via \([0-9.]*\).*/\1/p')
+    [ -n "$gw" ] || return 1
+    ping -c 2 -W 2 "$gw" >/dev/null 2>&1 && return 0
+    ip -4 neigh show "$gw" 2>/dev/null | grep -q 'REACHABLE'
+}
+
+# The setup access point is up: being offline is intended.
+[ -e "$AP_FLAG" ] && { rm -f "$STATE_DIR/fails"; exit 0; }
+
+fails=$(number_in "$STATE_DIR/fails")
+
+if online; then
+    if [ "$fails" -ge 3 ]; then
+        say "network is back after $fails failed checks"
+        echo "$(date -Is) recovered after $fails failed checks" >>"$KEEP_DIR/history"
+        tail -n 50 "$KEEP_DIR/history" >"$KEEP_DIR/history.new" && mv "$KEEP_DIR/history.new" "$KEEP_DIR/history"
+    fi
+    echo 0 >"$STATE_DIR/fails"
+    exit 0
+fi
+
+fails=$((fails + 1))
+echo "$fails" >"$STATE_DIR/fails"
+say "gateway unreachable, check $fails"
+
+reconnect() {
+    say "reconnecting $IFACE"
+    nmcli -w 40 device connect "$IFACE" >/dev/null 2>&1 || say "reconnect failed"
+}
+
+case $fails in
+    3|6|9) reconnect ;;
+    10)
+        say "restarting Wi-Fi radio and NetworkManager"
+        nmcli radio wifi off; sleep 2; nmcli radio wifi on
+        systemctl restart NetworkManager
+        ;;
+    20)
+        now=$(date +%s)
+        last=$(number_in "$KEEP_DIR/last-reboot")
+        if [ $((now - last)) -ge "$REBOOT_GAP_S" ] || [ "$last" -gt "$now" ]; then
+            say "still offline, rebooting"
+            echo "$now" >"$KEEP_DIR/last-reboot"
+            echo "$(date -Is) reboot after $fails failed checks" >>"$KEEP_DIR/history"
+            sync
+            systemctl reboot
+        else
+            say "still offline, already rebooted recently"
+            reconnect
+        fi
+        ;;
+    *) [ "$fails" -gt 20 ] && [ $((fails % 5)) -eq 0 ] && reconnect ;;
+esac
+exit 0

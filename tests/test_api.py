@@ -1,0 +1,188 @@
+"""The HTTP API and the Home Assistant integration against the real server code."""
+
+import time
+from datetime import timedelta
+from ipaddress import ip_address
+
+import pytest
+from aiohttp import ClientSession, CookieJar, web
+from homeassistant.config_entries import SOURCE_USER, SOURCE_ZEROCONF
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+
+from meshbusd.config import Config
+from meshbusd.health import Health
+from meshbusd.mesh import Mesh
+from meshbusd.meters import Meters
+from meshbusd.mqtt import Mqtt
+from meshbusd.web import Panel
+from meshbusd.wifi import Wifi
+from tests.radio import AMIPLUS, line, t1
+
+READING = {"id": "00254358", "media": "electricity", "driver": "amiplus", "total_energy_consumption_kwh": 9652.22,
+           "current_power_consumption_kw": 1.055, "device_datetime": "2021-10-12 08:07"}
+HEADERS = {"X-Requested-With": "meshbus"}
+
+
+class Box:
+    def __init__(self, tmp_path):
+        self.config = Config(tmp_path / "c.json")
+        self.config.data["password"] = "label-password"
+        self.meters = Meters(self.config, tmp_path)
+        self.wifi = Wifi(self.config, tmp_path, "AB12")
+        mesh = Mesh()
+        self.health = Health(self.config, self.meters, self.wifi, mesh)
+        self.problem = False
+
+        async def checks():
+            return [{"id": "radio", "level": "error" if self.problem else "ok", "detail": 40}]
+
+        self.health.checks = checks
+        self.panel = Panel(self.config, self.meters, self.wifi, mesh, self.health,
+                           Mqtt(self.config, self.meters, "AB12"), "AB12")
+
+
+@pytest.fixture
+async def box(tmp_path, socket_enabled):
+    box = Box(tmp_path)
+    runner = web.AppRunner(box.panel.app())
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    box.host = f"127.0.0.1:{site._server.sockets[0].getsockname()[1]}"
+    box.runner = runner
+    yield box
+    await runner.cleanup()
+
+
+async def test_access(box):
+    url = f"http://{box.host}/api/"
+    async with ClientSession(cookie_jar=CookieJar(unsafe=True)) as session:
+        for method, path in [("GET", "state"), ("GET", "heard"), ("POST", "meters"), ("DELETE", "meters/00254358"),
+                             ("GET", "wifi"), ("POST", "wifi"), ("GET", "wifi/networks"), ("GET", "mesh"),
+                             ("POST", "mesh"), ("GET", "mqtt"), ("POST", "mqtt"), ("GET", "report")]:
+            async with session.request(method, url + path, json={}, headers=HEADERS) as r:
+                assert r.status == 401, path
+        async with session.post(url + "login", json={"password": "label-password"}) as r:
+            assert r.status == 403  # a form on another site cannot set the header
+        async with session.post(url + "login", json={"password": "label-password"}, headers=HEADERS) as r:
+            assert r.status == 200
+            assert "HttpOnly" in r.headers["Set-Cookie"] and "SameSite=Strict" in r.headers["Set-Cookie"]
+        async with session.get(url + "state") as r:
+            assert r.status == 200
+        async with session.post(url + "mqtt", headers=HEADERS,
+                                json={"enabled": False, "host": "x", "username": "u", "password": "hidden-one"}) as r:
+            assert r.status == 200
+        async with session.get(url + "mqtt") as r:
+            assert "hidden-one" not in await r.text()
+        async with session.post(url + "logout", headers=HEADERS) as r:
+            assert r.status == 200
+        async with session.get(url + "state") as r:
+            assert r.status == 401
+
+
+async def test_password_guessing_is_slowed(box):
+    async with ClientSession() as session:
+        errors = []
+        for _ in range(7):
+            async with session.post(f"http://{box.host}/api/pair", json={"password": "x"}, headers=HEADERS) as r:
+                errors.append((await r.json())["error"])
+    assert errors == ["err_password"] * 5 + ["err_wait"] * 2
+
+
+async def test_setup_network_opens_only_wifi(box, monkeypatch):
+    import ipaddress
+    monkeypatch.setattr("meshbusd.web.AP_NETWORK", ipaddress.ip_network("127.0.0.0/8"))
+    box.wifi.ap_active = True
+    box.wifi.networks = [{"ssid": "Home", "signal": 70, "secure": True}]
+    async with ClientSession() as session:
+        async with session.get(f"http://{box.host}/api/wifi/networks") as r:
+            assert (await r.json())[0]["ssid"] == "Home"
+        async with session.get(f"http://{box.host}/generate_204", allow_redirects=False) as r:
+            assert (r.status, r.headers["Location"]) == (302, "http://10.42.0.1/")
+        async with session.get(f"http://{box.host}/api/state") as r:
+            assert r.status == 401
+        async with session.post(f"http://{box.host}/api/wifi", json={"ssid": "Home", "password": "short"},
+                                headers=HEADERS) as r:
+            assert (await r.json())["error"] == "err_wifi_password"
+
+
+async def test_report_hides_private_data(box):
+    box.config.data["meters"] = [{"name": "Secret flat", "id": "00254358", "driver": "auto", "key": "AB" * 16}]
+    box.wifi.networks = [{"ssid": "MyHomeNet", "signal": 1, "secure": True}]
+    text = box.health.redact("Secret flat 00254358 " + "ab" * 16 + " MyHomeNet label-password 10.1.2.3 "
+                             "02:00:5e:10:ab:12 lat=1.2345 longitude: 6.78")
+    for private in ("Secret", "00254358", "abab", "MyHome", "label-password", "10.1.2", "02:00", "1.23", "6.78"):
+        assert private not in text
+
+
+async def test_home_assistant(hass, box):
+    found = ZeroconfServiceInfo(ip_address=ip_address("127.0.0.1"), ip_addresses=[ip_address("127.0.0.1")], port=80,
+                                hostname="meshbus-ab12.local.", type="_meshbus._tcp.local.",
+                                name="MeshBus._meshbus._tcp.local.", properties={})
+    # Discovery uses port 80; point the client at the test port instead.
+    from custom_components.meshbus import config_flow
+    original = config_flow.MeshBusConfigFlow._client
+
+    def client(self):
+        self._host = box.host
+        return original(self)
+
+    config_flow.MeshBusConfigFlow._client = client
+    try:
+        flow = await hass.config_entries.flow.async_init("meshbus", context={"source": SOURCE_ZEROCONF}, data=found)
+        assert flow.get("step_id") == "pair", flow
+        flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"password": "wrong"})
+        assert flow["errors"] == {"base": "invalid_auth"}
+        flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"password": "label-password"})
+        assert flow["type"] == "create_entry"
+        await hass.async_block_till_done()
+        again = await hass.config_entries.flow.async_init("meshbus", context={"source": SOURCE_USER})
+        again = await hass.config_entries.flow.async_configure(again["flow_id"], {"host": box.host})
+        assert again["reason"] == "already_configured"
+    finally:
+        config_flow.MeshBusConfigFlow._client = original
+    [entry] = hass.config_entries.async_entries("meshbus")
+
+    # Add a meter that the radio hears.
+    box.meters.on_line(line(t1(AMIPLUS)))
+    options = await hass.config_entries.options.async_init(entry.entry_id)
+    options = await hass.config_entries.options.async_configure(options["flow_id"], {"next_step_id": "add_meter"})
+    options = await hass.config_entries.options.async_configure(
+        options["flow_id"], {"id": "00254358", "name": "Prad", "key": "12"})
+    assert options["errors"] == {"base": "err_key"}
+    options = await hass.config_entries.options.async_configure(options["flow_id"], {"id": "00254358", "name": "Prad"})
+    assert options["type"] == "create_entry"
+    assert box.config.data["meters"][0]["id"] == "00254358"
+
+    async def poll():
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=40))
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    box.meters.on_reading(READING)
+    await poll()
+    registry = er.async_get(hass)
+    energy = registry.async_get_entity_id("sensor", "meshbus", "00254358_total_energy_consumption_kwh")
+    state = hass.states.get(energy)
+    assert (state.state, state.attributes["device_class"], state.attributes["state_class"]) == (
+        "9652.22", "energy", "total_increasing")
+    problem = registry.async_get_entity_id("binary_sensor", "meshbus", "AB12_problem")
+    assert hass.states.get(problem).state == "off"
+
+    # An old reading must not look current.
+    box.meters.readings["00254358"]["time"] = time.time() - 7 * 3600
+    box.problem = True
+    await poll()
+    assert hass.states.get(energy).state == "unavailable"
+    assert hass.states.get(problem).state == "on"
+    assert hass.states.get(problem).attributes["checks"] == ["radio 40"]
+
+    # The device disappears: the alert sensor reports it instead of going quiet.
+    box.problem = False
+    await box.runner.cleanup()
+    await poll()
+    assert hass.states.get(problem).state == "on"
+    assert hass.states.get(problem).attributes["checks"] == ["unreachable"]
+    assert await hass.config_entries.async_unload(entry.entry_id)

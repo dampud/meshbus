@@ -1,0 +1,87 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "MeshBus",
+        "description": "Podaj adres urządzenia, jeśli nie zostało znalezione samo.",
+        "data": {
+          "host": "Adres"
+        }
+      },
+      "pair": {
+        "title": "MeshBus {serial}",
+        "description": "Hasło jest na etykiecie urządzenia.",
+        "data": {
+          "password": "Hasło"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Połącz ponownie",
+        "description": "Hasło jest na etykiecie urządzenia.",
+        "data": {
+          "password": "Hasło"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie można połączyć się z urządzeniem.",
+      "invalid_auth": "Złe hasło.",
+      "too_many_attempts": "Za dużo prób. Poczekaj minutę."
+    },
+    "abort": {
+      "already_configured": "To urządzenie jest już dodane.",
+      "already_in_progress": "Konfiguracja już trwa.",
+      "cannot_connect": "Nie można połączyć się z urządzeniem.",
+      "reauth_successful": "Połączono ponownie."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Liczniki",
+        "menu_options": {
+          "add_meter": "Dodaj licznik",
+          "remove_meter": "Usuń licznik"
+        }
+      },
+      "add_meter": {
+        "title": "Dodaj licznik",
+        "description": "Wybierz numer, który jest na Twoim liczniku, albo wpisz go ręcznie.",
+        "data": {
+          "id": "Numer licznika",
+          "name": "Nazwa",
+          "key": "Klucz AES"
+        },
+        "data_description": {
+          "key": "32 znaki, od dostawcy. Puste, jeśli licznik nie szyfruje danych."
+        }
+      },
+      "remove_meter": {
+        "title": "Usuń licznik",
+        "data": {
+          "id": "Licznik"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Nie można połączyć się z urządzeniem.",
+      "unknown": "Urządzenie odrzuciło te dane.",
+      "err_id": "Numer ma 8 znaków: cyfry i litery a–f.",
+      "err_key": "Klucz ma 32 znaki: cyfry i litery A–F.",
+      "err_name": "Podaj nazwę, do 40 znaków.",
+      "err_name_used": "Ta nazwa jest już zajęta."
+    },
+    "abort": {
+      "cannot_connect": "Nie można połączyć się z urządzeniem.",
+      "no_meters": "Urządzenie nie ma żadnych liczników."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+[Unit]
+Description=wM-Bus receiver on the SX1261 (receive only)
+After=meshtasticd.service
+
+[Service]
+User=meshbus-radio
+Group=meshbus-radio
+SupplementaryGroups=spi gpio
+Environment=WMBUS_RXBW=0x0A WMBUS_RXGAIN=0x96
+ExecStart=/usr/local/bin/wmbus-sx1261 long
+CPUSchedulingPolicy=fifo
+CPUSchedulingPriority=40
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+DevicePolicy=closed
+DeviceAllow=/dev/spidev0.1 rw
+DeviceAllow=/dev/gpiochip0 rw
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+#!/bin/sh
+# GPIO sequence for the WM1302/WM1303 in a SenseCAP M1 (BCM numbers):
+# 18 = module power, 17 = SX1302 reset, 5 = SX1261 reset.
+# GPIO5 is only held high here: wmbus-sx1261 resets its own chip.
+set -e
+pause() { sleep 0.1; }
+case "${1-}" in
+    start) pinctrl set 18 op dh; pause
+           pinctrl set 17 op dh; pause
+           pinctrl set 17 op dl; pause
+           pinctrl set 5 op dh ;;
+    stop)  pinctrl set 17 op dh; pause
+           pinctrl set 17 op dl; pause
+           pinctrl set 18 op dh ;;   # keep the module powered for the SX1261
+    *) echo "usage: m1-reset start|stop" >&2; exit 2 ;;
+esac

@@ -1,0 +1,219 @@
+diff --git a/src/platform/portduino/ConfigCheck.cpp b/src/platform/portduino/ConfigCheck.cpp
+index c96816314..7ec12cf24 100644
+--- a/src/platform/portduino/ConfigCheck.cpp
++++ b/src/platform/portduino/ConfigCheck.cpp
+@@ -56,6 +56,10 @@ const std::map<std::string, std::set<std::string>> &schema()
+           "SX1302_LIB",
+           "SX1302_MAX_POWER",
+           "SX1302_TX_GAIN_PROFILE",
++          "SX1302_WMBUS",
++          "SX1302_WMBUS_IF",
++          "SX1302_WMBUS_RADIO_FREQ",
++          "SX1302_WMBUS_UDP_PORT",
+           "SX128X_MAX_POWER",
+           "TX_GAIN_LORA",
+           "USB_PID",
+@@ -385,6 +389,10 @@ const std::map<std::string, ValueSpec> &valueSpecs()
+         {"Lora.SX1302_LIB", {kString, false}},
+         {"Lora.SX1302_MAX_POWER", {kInt, false}},
+         {"Lora.SX1302_TX_GAIN_PROFILE", {kString, false}},
++        {"Lora.SX1302_WMBUS", {kBool, false}},
++        {"Lora.SX1302_WMBUS_IF", {kInt, false}},
++        {"Lora.SX1302_WMBUS_RADIO_FREQ", {kInt, false}},
++        {"Lora.SX1302_WMBUS_UDP_PORT", {kInt, false}},
+         {"Lora.SX128X_MAX_POWER", {kInt, false}},
+         // TX_GAIN_LORA is not in this table: it accepts a list OR a bare scalar, and
+         // only the list path is fatal. See checkTxGain().
+diff --git a/src/platform/portduino/PortduinoGlue.cpp b/src/platform/portduino/PortduinoGlue.cpp
+index 6dba66c36..355c5ddc4 100644
+--- a/src/platform/portduino/PortduinoGlue.cpp
++++ b/src/platform/portduino/PortduinoGlue.cpp
+@@ -972,6 +972,14 @@ bool loadConfig(const char *configPath)
+                 portduino_config.sx1302_lib = yamlConfig["Lora"]["SX1302_LIB"].as<std::string>("/usr/local/lib/libloragw.so");
+             if (yamlConfig["Lora"]["SX1302_TX_GAIN_PROFILE"])
+                 portduino_config.sx1302_tx_gain_profile = yamlConfig["Lora"]["SX1302_TX_GAIN_PROFILE"].as<std::string>("semtech");
++            if (yamlConfig["Lora"]["SX1302_WMBUS"])
++                portduino_config.sx1302_wmbus = yamlConfig["Lora"]["SX1302_WMBUS"].as<bool>(false);
++            if (yamlConfig["Lora"]["SX1302_WMBUS_RADIO_FREQ"])
++                portduino_config.sx1302_wmbus_radio_freq = yamlConfig["Lora"]["SX1302_WMBUS_RADIO_FREQ"].as<int>(868750000);
++            if (yamlConfig["Lora"]["SX1302_WMBUS_IF"])
++                portduino_config.sx1302_wmbus_if = yamlConfig["Lora"]["SX1302_WMBUS_IF"].as<int>(200000);
++            if (yamlConfig["Lora"]["SX1302_WMBUS_UDP_PORT"])
++                portduino_config.sx1302_wmbus_udp_port = yamlConfig["Lora"]["SX1302_WMBUS_UDP_PORT"].as<int>(9520);
+ 
+             if (yamlConfig["Lora"]["TX_GAIN_LORA"]) {
+                 YAML::Node tx_gain_node = yamlConfig["Lora"]["TX_GAIN_LORA"];
+diff --git a/src/platform/portduino/PortduinoGlue.h b/src/platform/portduino/PortduinoGlue.h
+index ac93c5095..791e66a46 100644
+--- a/src/platform/portduino/PortduinoGlue.h
++++ b/src/platform/portduino/PortduinoGlue.h
+@@ -110,6 +110,11 @@ extern struct portduino_config_struct {
+     int sx1302_max_power = 27;
+     std::string sx1302_lib = "/usr/local/lib/libloragw.so";
+     std::string sx1302_tx_gain_profile = "semtech";
++    // wM-Bus raw FSK receive on radio B / IF9 (receive only, never transmitted)
++    bool sx1302_wmbus = false;
++    int sx1302_wmbus_radio_freq = 868750000;
++    int sx1302_wmbus_if = 200000;
++    int sx1302_wmbus_udp_port = 9520;
+     bool dio2_as_rf_switch = false;
+     int dio3_tcxo_voltage = 0;
+     int lora_usb_pid = 0x5512;
+diff --git a/src/platform/portduino/SX1302Hal.h b/src/platform/portduino/SX1302Hal.h
+index 0378c0ebd..c901d02be 100644
+--- a/src/platform/portduino/SX1302Hal.h
++++ b/src/platform/portduino/SX1302Hal.h
+@@ -15,6 +15,7 @@ namespace sx1302hal
+ 
+ constexpr int SUCCESS = 0;
+ constexpr uint8_t MOD_LORA = 0x10;
++constexpr uint8_t MOD_FSK = 0x20;
+ constexpr uint8_t BW_125KHZ = 0x04;
+ constexpr uint8_t BW_250KHZ = 0x05;
+ constexpr uint8_t BW_500KHZ = 0x06;
+diff --git a/src/platform/portduino/SX1302Interface.cpp b/src/platform/portduino/SX1302Interface.cpp
+index 18b9d4e4e..21bc87bef 100644
+--- a/src/platform/portduino/SX1302Interface.cpp
++++ b/src/platform/portduino/SX1302Interface.cpp
+@@ -13,7 +13,11 @@
+ #include <algorithm>
+ #include <cmath>
+ #include <cstring>
++#include <arpa/inet.h>
+ #include <dlfcn.h>
++#include <netinet/in.h>
++#include <sys/socket.h>
++#include <time.h>
+ #include <iterator>
+ #include <type_traits>
+ 
+@@ -60,6 +64,10 @@ bool SX1302Interface::loadHal()
+         unloadHal();
+         return false;
+     }
++    // optional raw FSK symbol; older HAL builds simply lack it.
++    dlerror();
++    hal.setFskRaw = reinterpret_cast<int (*)(uint8_t, uint8_t)>(dlsym(libraryHandle, "meshtastic_sx1302_set_fsk_raw"));
++    dlerror();
+ 
+     const uint32_t abiVersion = hal.abiVersion();
+     if (abiVersion != REQUIRED_HAL_ABI) {
+@@ -202,6 +210,9 @@ bool SX1302Interface::configureHardware()
+         RfChainConfig rf{};
+         rf.enable = true;
+         rf.freq_hz = frequencyHz;
++        if (chain == 1 && portduino_config.sx1302_wmbus && hal.setFskRaw) {
++            rf.freq_hz = static_cast<uint32_t>(portduino_config.sx1302_wmbus_radio_freq);
++        }
+         rf.rssi_offset = frequencyHz < 700000000 ? -207.0f : -215.4f;
+         rf.rssi_tcomp = {0.0f, 0.0f, 20.41f, 2162.56f, 0.0f};
+         rf.type = RadioType::SX1250;
+@@ -233,6 +244,41 @@ bool SX1302Interface::configureHardware()
+         return false;
+     }
+ 
++    // wM-Bus T1/C1 raw FSK receive on radio B, IF9. Receive only: nothing in this
++    // driver ever calls lgw_send with MOD_FSK, and RF chain 1 has tx_enable = false.
++    wmbusActive = false;
++    if (portduino_config.sx1302_wmbus) {
++        if (!hal.setFskRaw) {
++            LOG_ERROR("SX1302_WMBUS requested but HAL lacks meshtastic_sx1302_set_fsk_raw; wM-Bus disabled");
++        } else {
++            IfChainConfig fskIf{};
++            fskIf.enable = true;
++            fskIf.rf_chain = 1;
++            fskIf.freq_hz = portduino_config.sx1302_wmbus_if;
++            fskIf.bandwidth = BW_250KHZ;
++            fskIf.datarate = 100000;
++            fskIf.sync_word_size = 3;
++            fskIf.sync_word = 0x55543D; // preamble tail 0x55 + wM-Bus T/C sync 0x543D
++            if (hal.ifChainSetConfig(9, &fskIf) != SUCCESS || hal.setFskRaw(1, 255) != SUCCESS) {
++                LOG_ERROR("Unable to configure SX1302 FSK IF9 for wM-Bus; wM-Bus disabled");
++                IfChainConfig disabledIf{};
++                hal.ifChainSetConfig(9, &disabledIf);
++                hal.setFskRaw(0, 255);
++            } else {
++                wmbusActive = true;
++                if (wmbusSocket < 0) {
++                    wmbusSocket = socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
++                }
++                LOG_INFO("wM-Bus raw FSK RX: radio B %.3f MHz + IF %d Hz = %.3f MHz, 100 kbps, BW 250 kHz -> udp 127.0.0.1:%d",
++                         portduino_config.sx1302_wmbus_radio_freq / 1e6, portduino_config.sx1302_wmbus_if,
++                         (portduino_config.sx1302_wmbus_radio_freq + portduino_config.sx1302_wmbus_if) / 1e6,
++                         portduino_config.sx1302_wmbus_udp_port);
++            }
++        }
++    } else if (hal.setFskRaw) {
++        hal.setFskRaw(0, 255);
++    }
++
+     // The PA is outside the SX1250, so its calibrated curve belongs to the
+     // concentrator board. These values come from the vendors' packet-forwarder
+     // configurations. mix_gain is unused for SX1250 but the HAL still validates
+@@ -542,8 +588,41 @@ void SX1302Interface::pollTransmit()
+     }
+ }
+ 
++void SX1302Interface::forwardWmbusPacket(const RxPacket &packet)
++{
++    ++wmbusPackets;
++    if (wmbusSocket < 0 || packet.size == 0) {
++        return;
++    }
++    // One text line per FSK packet: unix_ms;count_us;if_chain;rssi;freq_offset;size;hex
++    char line[64 + 2 * sizeof(packet.payload)];
++    struct timespec ts;
++    clock_gettime(CLOCK_REALTIME, &ts);
++    int n = snprintf(line, sizeof(line), "%lld;%u;%u;%.1f;%d;%u;", (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000,
++                     packet.count_us, packet.if_chain, packet.rssic, packet.freq_offset, packet.size);
++    static const char hexDigits[] = "0123456789ABCDEF";
++    const uint16_t size = std::min<uint16_t>(packet.size, sizeof(packet.payload));
++    for (uint16_t i = 0; i < size && n + 3 < (int)sizeof(line); ++i) {
++        line[n++] = hexDigits[packet.payload[i] >> 4];
++        line[n++] = hexDigits[packet.payload[i] & 0x0F];
++    }
++    line[n++] = '\n';
++    struct sockaddr_in dst{};
++    dst.sin_family = AF_INET;
++    dst.sin_port = htons(static_cast<uint16_t>(portduino_config.sx1302_wmbus_udp_port));
++    dst.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
++    sendto(wmbusSocket, line, n, MSG_DONTWAIT, reinterpret_cast<struct sockaddr *>(&dst), sizeof(dst));
++}
++
+ void SX1302Interface::handleReceivedPacket(const RxPacket &packet)
+ {
++    if (packet.modulation == MOD_FSK) {
++        // wM-Bus frames never reach the Meshtastic router or RX stats.
++        if (wmbusActive) {
++            forwardWmbusPacket(packet);
++        }
++        return;
++    }
+     const uint32_t airtimeMsec = getPacketTime(std::min<uint16_t>(packet.size, MAX_LORA_PAYLOAD_LEN), true);
+     if (packet.status != STAT_CRC_OK) {
+         ++rxBad;
+diff --git a/src/platform/portduino/SX1302Interface.h b/src/platform/portduino/SX1302Interface.h
+index 93f4692cb..c5b1faae1 100644
+--- a/src/platform/portduino/SX1302Interface.h
++++ b/src/platform/portduino/SX1302Interface.h
+@@ -46,6 +46,7 @@ class SX1302Interface : public RadioInterface, protected concurrency::OSThread
+         int (*abortTx)(uint8_t);
+         uint32_t (*abiVersion)();
+         int (*setSyncWord)(uint8_t);
++        int (*setFskRaw)(uint8_t, uint8_t); // optional, may be null
+     } hal{};
+ 
+     static constexpr uint8_t MESHTASTIC_SYNC_WORD = 0x2b;
+@@ -64,6 +65,11 @@ class SX1302Interface : public RadioInterface, protected concurrency::OSThread
+     uint8_t halBandwidth = sx1302hal::BW_125KHZ;
+     /// True while `disabled` is ours to clear, rather than a deliberate disable().
+     bool txDisabledForPower = false;
++    /// wM-Bus raw FSK forwarding (UDP to 127.0.0.1), receive only.
++    bool wmbusActive = false;
++    int wmbusSocket = -1;
++    uint32_t wmbusPackets = 0;
++    void forwardWmbusPacket(const sx1302hal::RxPacket &packet);
+ 
+     bool loadHal();
+     void unloadHal();
+

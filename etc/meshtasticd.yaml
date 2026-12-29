@@ -1,0 +1,25 @@
+---
+Logging:
+  LogLevel: info
+General:
+  MaxNodes: 200
+  MaxMessageQueue: 100
+  MACAddressSource: wlan0
+Webserver:
+  Port: 9443
+  RootPath: /usr/share/meshtasticd/web
+Lora:
+  Module: sx1302
+  spidev: spidev0.0
+  Reset: 17
+  Enable_Pins:
+    - 18
+  # Upper limit in dBm at the module. The panel cannot go above it.
+  SX1302_MAX_POWER: 20
+  SX1302_TX_GAIN_PROFILE: semtech
+  SX1302_LIB: /usr/local/lib/libloragw.so
+  # Second wM-Bus receiver on radio B: 868.750 MHz + 200 kHz = 868.950 MHz, receive only.
+  SX1302_WMBUS: true
+  SX1302_WMBUS_RADIO_FREQ: 868750000
+  SX1302_WMBUS_IF: 200000
+  SX1302_WMBUS_UDP_PORT: 9520

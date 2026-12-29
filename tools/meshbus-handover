@@ -1,0 +1,35 @@
+#!/bin/bash
+# Removes everything personal so the device can go to a new owner, then powers off.
+# On the next start it opens its own setup network. The label stays valid.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
+echo "This removes from the device:"
+echo "  - all saved Wi-Fi networks"
+echo "  - meters, keys, MQTT settings and paired Home Assistants"
+echo "  - the Meshtastic identity, channels and messages"
+echo "  - logs, shell history and authorised SSH keys"
+echo "You will not be able to log in over SSH with a key afterwards."
+read -rp "Type YES to continue: " answer
+[ "$answer" = YES ] || { echo "nothing changed"; exit 1; }
+
+systemctl stop meshbusd wmbus-sx1261 meshtasticd net-guard.timer
+python3 - <<'PY'
+import json
+path = "/etc/meshbus/config.json"
+password = json.load(open(path))["password"]
+with open(path, "w") as file:  # keeps owner and mode
+    json.dump({"password": password}, file)
+PY
+find /var/lib/meshtasticd /etc/meshtasticd/ssl -mindepth 1 -delete
+rm -rf /var/lib/net-guard
+rm -f /root/.ssh/authorized_keys /home/*/.ssh/authorized_keys /root/.bash_history /home/*/.bash_history
+journalctl --rotate -q; journalctl --vacuum-time=1s -q
+# Last: this drops the connection. Keep going when the SSH session ends.
+trap '' HUP
+nohup bash -c '
+    sleep 1
+    nmcli -t -f UUID,TYPE connection show | sed -n "s/:802-11-wireless$//p" | xargs -r -n1 nmcli connection delete
+    grep -lsE "^\s*wifis:" /etc/netplan/*.yaml | xargs -r rm -f
+    rm -f /boot/firmware/network-config /boot/firmware/user-data
+    sync; systemctl poweroff' >/dev/null 2>&1 &
+echo "The device turns itself off in a moment. Unplug it when the green light stops."
