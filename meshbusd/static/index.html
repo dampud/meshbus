@@ -29,7 +29,22 @@ button:disabled{opacity:.5;cursor:default}
 .row:first-of-type{border-top:0}
 .row>div{flex:1;min-width:0;overflow-wrap:anywhere}
 .soft{color:var(--soft);font-size:.92rem}p{margin:8px 0}
-.big{font-size:1.5rem;font-weight:650;font-variant-numeric:tabular-nums}
+.big{font-size:2rem;line-height:1.2;font-weight:650;font-variant-numeric:tabular-nums;margin:4px 0}
+.hero{display:flex;gap:14px;align-items:center}.hero:not(:last-child){margin-bottom:12px}
+.hero h2{font-size:1.35rem;margin:0}
+.dot{flex:none;width:14px;height:14px;border-radius:50%;background:currentColor}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:center}.top>h2{margin:0}
+dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px 16px;margin:12px 0 0}
+dt{color:var(--soft);font-size:.85rem}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+summary{cursor:pointer;font-weight:600;padding:10px 0;color:var(--accent)}
+details[open]>summary{margin-bottom:4px}
+ol.steps{list-style:none;counter-reset:s;margin:0;padding:0}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 20px 44px}
+ol.steps>li:last-child{padding-bottom:0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;line-height:28px;text-align:center;border:1px solid var(--accent);border-radius:50%;color:var(--accent);font-weight:700}
+.copy{display:flex;gap:8px;margin:8px 0}.copy input{flex:1;min-width:0}
+a.button{display:inline-block;text-decoration:none;font-weight:600;padding:9px 16px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--on);min-height:44px;margin-top:8px}
+@media(max-width:480px){nav{margin-left:-12px;margin-right:-12px;justify-content:space-between;gap:0}nav button{padding:10px 5px;font-size:.8rem}}
 .values{display:flex;flex-wrap:wrap;gap:4px 24px;margin:6px 0}
 .mark{flex:none;width:76px;font-size:.85rem;font-weight:700}
 .ok{color:var(--ok)}.warn{color:var(--warn)}.error{color:var(--error)}
@@ -48,7 +63,7 @@ a{color:var(--accent)}
 <script>
 "use strict";
 const T={pl:{
-lang:"English",status:"Stan",meters:"Liczniki",wifi:"Wi-Fi",mesh:"Meshtastic",mqtt:"MQTT",help:"Pomoc",
+lang:"English",status:"Stan",meters:"Liczniki",wifi:"Wi-Fi",mesh:"Meshtastic",mqtt:"MQTT",
 login:"Zaloguj się",password:"Hasło",login_hint:"Hasło jest na etykiecie urządzenia.",enter:"Zaloguj",
 welcome:"Podłącz MeshBus do domowego Wi-Fi",network:"Sieć",other:"Inna sieć (ukryta)",ssid:"Nazwa sieci",wifi_password:"Hasło do Wi-Fi",connect:"Połącz",
 joining:"Łączę z siecią {0}. Ten telefon straci teraz połączenie z MeshBus.",joining2:"Wróć do domowego Wi-Fi i po minucie otwórz {0}. Jeśli sieć MeshBus pojawi się znowu, hasło było błędne.",
@@ -60,12 +75,18 @@ find:"Szukaj numeru",add:"Dodaj",edit:"Zmień",remove:"Usuń",remove_sure:"Usun�
 ago_s:"przed chwilą",ago_m:"{0} min temu",ago_h:"{0} godz. temu",waiting:"Czekam na pierwszy odczyt",old:"Odczyt nieaktualny",
 mesh_intro:"Odczyt ustawień na chwilę rozłącza Home Assistant i aplikację Meshtastic.",mesh_read:"Wczytaj ustawienia",long:"Nazwa węzła",short:"Skrót (do 4 znaków)",region:"Region",preset:"Tryb sieci",preset_hint:"Musi być taki sam jak u innych w okolicy.",hops:"Liczba przeskoków",power:"Moc nadawania (dBm)",power_hint:"Od 12 do 20. Zysk anteny podnosi moc wypromieniowaną, limit zależy od przepisów.",antenna:"Antena jest podłączona. Nadawanie bez anteny niszczy radio.",mesh_web:"Otwórz pełny klient Meshtastic",mesh_web_hint:"Przeglądarka ostrzeże o certyfikacie: urządzenie wystawia go samo.",mesh_nodes:"Węzeł {0}, znanych węzłów: {1}",working:"Chwila…",
 mqtt_intro:"Potrzebne tylko bez integracji MeshBus w Home Assistant. Włączenie obu da podwójne czujniki.",enabled:"Wysyłaj odczyty przez MQTT",host:"Adres brokera",port:"Port",user:"Użytkownik",mq_on:"Połączono z brokerem",mq_off:"Brak połączenia z brokerem",kept:"Hasło jest zapisane. Zostaw puste, aby go nie zmieniać.",
-report:"Pobierz raport",report_hint:"Plik tekstowy dla osoby, która Ci pomaga. Nie zawiera haseł, kluczy ani numerów liczników. Mimo to przejrzyj go przed publikacją.",logout:"Wyloguj",ha:"Home Assistant",ha_hint:"Zainstaluj integrację MeshBus przez HACS. Urządzenie pojawi się samo w Ustawienia → Urządzenia. Hasło jest na etykiecie.",offline:"Brak połączenia z urządzeniem",
+ha:"Home Assistant",settings:"Ustawienia",
+next:"Co dalej",next_meter:"Dodaj swój licznik",next_meter_d:"Wybierz go z listy liczników w zasięgu.",next_mesh:"Ustaw region Meshtastic",next_mesh_d:"Bez regionu radio nie nadaje. Najpierw podłącz antenę.",next_ha:"Połącz z Home Assistant",next_ha_d:"Odczyty i stan urządzenia pojawią się tam jako czujniki.",open:"Otwórz",hide:"Ukryj",details:"Szczegóły ({0} OK)",
+ha_on:"Połączono z Home Assistant",ha_on_d:"Ostatnio pobrał dane {0}.",ha_lost:"Home Assistant nie pobiera danych",ha_lost_d:"Był już połączony. Sprawdź, czy działa i czy integracja MeshBus jest włączona.",ha_off:"Nie połączono z Home Assistant",ha_off_d:"Zrób trzy kroki poniżej.",
+ha_how:"Jak połączyć",ha1:"Pobierz integrację MeshBus",ha1_d:"Potrzebujesz HACS. Przycisk otworzy Twój Home Assistant: wybierz Dodaj, a potem Pobierz.",ha1_b:"Dodaj do HACS",ha1_m:"Przycisk nie działa? Dodaj ręcznie",ha1_m1:"W Home Assistant otwórz HACS, menu z trzema kropkami i Niestandardowe repozytoria.",ha1_m2:"Wklej ten adres, wybierz typ Integracja i naciśnij Dodaj:",ha1_m3:"Wyszukaj MeshBus na liście HACS i naciśnij Pobierz.",
+ha2:"Uruchom Home Assistant ponownie",ha2_d:"Bez tego nie zobaczy nowej integracji.",ha3:"Dodaj urządzenie",ha3_d:"Zwykle samo pojawi się w Ustawienia → Urządzenia oraz usługi. Jeśli nie, użyj przycisku i podaj adres poniżej. Hasło jest na etykiecie.",ha3_b:"Dodaj urządzenie",ha_mesh:"Wiadomości i węzły Meshtastic obsługuje osobna integracja",copy:"Kopiuj",copied:"Skopiowano",mqtt_more:"Bez integracji: wysyłanie przez MQTT",
+updates:"Aktualizacje",up_installed:"Zainstalowana wersja",up_ok:"To najnowsza wersja, sprawdzono {0}.",up_none:"Jeszcze nie sprawdzano.",up_error:"Nie udało się sprawdzić. Czy urządzenie ma internet?",up_new:"Dostępna jest wersja {0}",up_what:"Co nowego",up_check:"Sprawdź teraz",up_install:"Zainstaluj {0}",up_sure:"Zainstalować wersję {0}? Odczyty przerwą się na kilka minut.",up_auto:"Instaluj aktualizacje automatycznie",up_auto_d:"Między 3 a 5 w nocy. Jeśli nowa wersja nie ruszy, urządzenie wróci do poprzedniej.",up_run:"Trwa instalacja",up_run_d:"To potrwa kilka minut. Nie odłączaj zasilania. Potem zaloguj się ponownie.",up_failed:"Nie udało się zainstalować wersji {0}. Urządzenie działa na poprzedniej.",
+device:"Urządzenie",address:"Adres",restart:"Uruchom ponownie",restart_sure:"Uruchomić urządzenie ponownie?",restarting:"Uruchamiam ponownie",restarting_d:"Strona wróci sama za około minutę.",logout:"Wyloguj",log:"Pobierz dziennik",log_d:"Zapis pracy urządzenia, przydatny przy zgłaszaniu błędu. Hasła, klucze i numery liczników są z niego usunięte.",report_bug:"Zgłoś błąd na GitHubie",offline:"Brak połączenia z urządzeniem",
 c_unit_meshtasticd:"Meshtastic",c_unit_wmbus_sx1261:"Odbiornik liczników",c_unit_net_guard:"Strażnik sieci",c_radio:"Odbiór radiowy",c_meter_ok:"Licznik {0}",c_meter_key:"Licznik {0}: słychać, ale nie da się odczytać",c_meter_never:"Licznik {0}: jeszcze go nie słychać",c_meter_stale:"Licznik {0}: brak nowych odczytów",c_mesh_region:"Region radia",c_wifi:"Sygnał Wi-Fi",c_outages:"Utraty sieci w ostatnich 7 dniach",c_power:"Zasilanie",c_temperature:"Temperatura",c_disk:"Wolne miejsce",
-h_unit_meshtasticd:"Odłącz zasilanie na 10 s. Jeśli to nie pomoże, pobierz raport.",h_unit_wmbus_sx1261:"Odłącz zasilanie na 10 s. Jeśli to nie pomoże, moduł radiowy może być poluzowany.",h_unit_net_guard:"Uruchom ponownie instalator.",h_radio:"Od dłuższego czasu nie słychać żadnego licznika. Sprawdź antenę i kabel.",h_meter_key:"Klucz AES jest błędny albo go brakuje. Popraw go w zakładce Liczniki.",h_meter_never:"Sprawdź numer licznika. Jeśli jest dobry, przenieś antenę bliżej.",h_meter_stale:"Licznik umilkł albo sygnał jest za słaby. Sprawdź antenę.",h_mesh_region:"Ustaw region w zakładce Meshtastic. Bez niego radio nie nadaje.",h_wifi:"Słaby sygnał grozi przerwami. Przesuń urządzenie lub użyj kabla sieciowego.",h_outages:"Urządzenie samo wróciło do sieci. Jeśli to się powtarza, sprawdź router.",h_power:"Napięcie jest za niskie. Użyj zasilacza 5 V 3 A i krótkiego kabla.",h_temperature:"Za gorąco. Zapewnij przewiew.",h_disk:"Kończy się miejsce na karcie. Pobierz raport.",
-err_login:"Zaloguj się ponownie.",err_password:"Złe hasło.",err_wait:"Za dużo prób. Poczekaj minutę.",err_request:"Nieprawidłowe żądanie.",err_name:"Podaj nazwę, do 40 znaków.",err_name_used:"Ta nazwa jest już zajęta.",err_id:"Numer licznika ma 8 znaków: cyfry i litery a–f.",err_driver:"Nieprawidłowy sterownik.",err_key:"Klucz ma 32 znaki: cyfry i litery A–F.",err_host:"Podaj adres brokera.",err_port:"Port to liczba od 1 do 65535.",err_ssid:"Podaj nazwę sieci.",err_wifi_password:"Hasło Wi-Fi ma od 8 do 63 znaków.",err_join:"Nie udało się połączyć z siecią.",err_join_password:"Nie udało się połączyć. Sprawdź hasło.",err_busy:"Trwa łączenie. Poczekaj chwilę.",err_mesh:"Meshtastic nie odpowiada. Spróbuj za minutę.",err_long_name:"Podaj nazwę węzła, do 36 bajtów.",err_short_name:"Skrót ma od 1 do 4 znaków, bez polskich liter.",err_region:"Wybierz region i tryb.",err_number:"Przeskoki: 1–7, moc: 12–20.",err_antenna:"Potwierdź, że antena jest podłączona."},
+h_unit_meshtasticd:"Uruchom urządzenie ponownie w Ustawieniach. Jeśli to nie pomoże, zgłoś błąd i dołącz dziennik.",h_unit_wmbus_sx1261:"Uruchom urządzenie ponownie w Ustawieniach. Jeśli to nie pomoże, moduł radiowy może być poluzowany.",h_unit_net_guard:"Uruchom ponownie instalator.",h_radio:"Od dłuższego czasu nie słychać żadnego licznika. Sprawdź antenę i kabel.",h_meter_key:"Klucz AES jest błędny albo go brakuje. Popraw go w zakładce Liczniki.",h_meter_never:"Sprawdź numer licznika. Jeśli jest dobry, przenieś antenę bliżej.",h_meter_stale:"Licznik umilkł albo sygnał jest za słaby. Sprawdź antenę.",h_mesh_region:"Ustaw region w zakładce Meshtastic. Bez niego radio nie nadaje.",h_wifi:"Słaby sygnał grozi przerwami. Przesuń urządzenie lub użyj kabla sieciowego.",h_outages:"Urządzenie samo wróciło do sieci. Jeśli to się powtarza, sprawdź router.",h_power:"Napięcie spadało od ostatniego uruchomienia. Użyj zasilacza 5 V 3 A i krótkiego kabla.",h_temperature:"Za gorąco. Zapewnij przewiew.",h_disk:"Kończy się miejsce na karcie. Użyj większej lub zainstaluj system od nowa.",
+err_login:"Zaloguj się ponownie.",err_password:"Złe hasło.",err_wait:"Za dużo prób. Poczekaj minutę.",err_request:"Nieprawidłowe żądanie.",err_name:"Podaj nazwę, do 40 znaków.",err_name_used:"Ta nazwa jest już zajęta.",err_id:"Numer licznika ma 8 znaków: cyfry i litery a–f.",err_driver:"Nieprawidłowy sterownik.",err_key:"Klucz ma 32 znaki: cyfry i litery A–F.",err_host:"Podaj adres brokera.",err_port:"Port to liczba od 1 do 65535.",err_ssid:"Podaj nazwę sieci.",err_wifi_password:"Hasło Wi-Fi ma od 8 do 63 znaków.",err_join:"Nie udało się połączyć z siecią.",err_join_password:"Nie udało się połączyć. Sprawdź hasło.",err_busy:"Trwa łączenie. Poczekaj chwilę.",err_mesh:"Meshtastic nie odpowiada. Spróbuj za minutę.",err_long_name:"Podaj nazwę węzła, do 36 bajtów.",err_short_name:"Skrót ma od 1 do 4 znaków, bez polskich liter.",err_region:"Wybierz region i tryb.",err_number:"Przeskoki: 1–7, moc: 12–20.",err_antenna:"Potwierdź, że antena jest podłączona.",err_no_update:"Nie ma nowszej wersji.",err_update_busy:"Trwa aktualizacja. Poczekaj, aż się skończy.",err_update:"Nie udało się uruchomić aktualizacji."},
 en:{
-lang:"Polski",status:"Status",meters:"Meters",wifi:"Wi-Fi",mesh:"Meshtastic",mqtt:"MQTT",help:"Help",
+lang:"Polski",status:"Status",meters:"Meters",wifi:"Wi-Fi",mesh:"Meshtastic",mqtt:"MQTT",
 login:"Sign in",password:"Password",login_hint:"The password is on the device label.",enter:"Sign in",
 welcome:"Connect MeshBus to your home Wi-Fi",network:"Network",other:"Another network (hidden)",ssid:"Network name",wifi_password:"Wi-Fi password",connect:"Connect",
 joining:"Joining {0}. This phone will now lose its connection to MeshBus.",joining2:"Go back to your home Wi-Fi and open {0} after a minute. If the MeshBus network appears again, the password was wrong.",
@@ -77,10 +98,16 @@ find:"Search by number",add:"Add",edit:"Edit",remove:"Remove",remove_sure:"Remov
 ago_s:"just now",ago_m:"{0} min ago",ago_h:"{0} h ago",waiting:"Waiting for the first reading",old:"Reading is out of date",
 mesh_intro:"Reading the settings briefly disconnects Home Assistant and the Meshtastic app.",mesh_read:"Load settings",long:"Node name",short:"Short name (up to 4 characters)",region:"Region",preset:"Network mode",preset_hint:"Must match the other nodes in your area.",hops:"Hop limit",power:"Transmit power (dBm)",power_hint:"From 12 to 20. Antenna gain adds to the radiated power, and local rules set the limit.",antenna:"The antenna is connected. Transmitting without one destroys the radio.",mesh_web:"Open the full Meshtastic client",mesh_web_hint:"The browser will warn about the certificate: the device issues its own.",mesh_nodes:"Node {0}, known nodes: {1}",working:"One moment…",
 mqtt_intro:"Only needed without the MeshBus integration in Home Assistant. Using both creates duplicate sensors.",enabled:"Send readings over MQTT",host:"Broker address",port:"Port",user:"User",mq_on:"Connected to the broker",mq_off:"Not connected to the broker",kept:"A password is stored. Leave empty to keep it.",
-report:"Download report",report_hint:"A text file for whoever is helping you. It holds no passwords, keys or meter numbers. Look through it before you publish it anyway.",logout:"Sign out",ha:"Home Assistant",ha_hint:"Install the MeshBus integration through HACS. The device then appears in Settings → Devices. The password is on the label.",offline:"No connection to the device",
+ha:"Home Assistant",settings:"Settings",
+next:"Next steps",next_meter:"Add your meter",next_meter_d:"Pick it from the list of meters in range.",next_mesh:"Set the Meshtastic region",next_mesh_d:"The radio does not transmit without it. Connect the antenna first.",next_ha:"Connect to Home Assistant",next_ha_d:"Readings and the device status appear there as sensors.",open:"Open",hide:"Hide",details:"Details ({0} OK)",
+ha_on:"Connected to Home Assistant",ha_on_d:"It last read the data {0}.",ha_lost:"Home Assistant is not reading the data",ha_lost_d:"It was connected before. Check that it runs and that the MeshBus integration is enabled.",ha_off:"Not connected to Home Assistant",ha_off_d:"Follow the three steps below.",
+ha_how:"How to connect",ha1:"Download the MeshBus integration",ha1_d:"You need HACS. The button opens your Home Assistant: choose Add, then Download.",ha1_b:"Add to HACS",ha1_m:"Button not working? Add it by hand",ha1_m1:"In Home Assistant open HACS, the three-dot menu and Custom repositories.",ha1_m2:"Paste this address, choose the type Integration and press Add:",ha1_m3:"Find MeshBus in the HACS list and press Download.",
+ha2:"Restart Home Assistant",ha2_d:"It does not see a new integration before that.",ha3:"Add the device",ha3_d:"It usually appears by itself in Settings → Devices & services. If not, use the button and enter the address below. The password is on the label.",ha3_b:"Add the device",ha_mesh:"Meshtastic messages and nodes have their own integration",copy:"Copy",copied:"Copied",mqtt_more:"Without the integration: send over MQTT",
+updates:"Updates",up_installed:"Installed version",up_ok:"This is the newest version, checked {0}.",up_none:"Not checked yet.",up_error:"The check failed. Does the device have internet access?",up_new:"Version {0} is available",up_what:"What is new",up_check:"Check now",up_install:"Install {0}",up_sure:"Install version {0}? Readings pause for a few minutes.",up_auto:"Install updates automatically",up_auto_d:"Between 3 and 5 at night. If the new version does not start, the device goes back to the previous one.",up_run:"Installing",up_run_d:"This takes a few minutes. Do not unplug the power. Then sign in again.",up_failed:"Version {0} could not be installed. The device runs the previous one.",
+device:"Device",address:"Address",restart:"Restart",restart_sure:"Restart the device?",restarting:"Restarting",restarting_d:"This page comes back by itself in about a minute.",logout:"Sign out",log:"Download log",log_d:"A record of what the device did, useful when reporting a bug. Passwords, keys and meter numbers are removed from it.",report_bug:"Report a bug on GitHub",offline:"No connection to the device",
 c_unit_meshtasticd:"Meshtastic",c_unit_wmbus_sx1261:"Meter receiver",c_unit_net_guard:"Network guard",c_radio:"Radio reception",c_meter_ok:"Meter {0}",c_meter_key:"Meter {0}: heard, but cannot be read",c_meter_never:"Meter {0}: not heard yet",c_meter_stale:"Meter {0}: no new readings",c_mesh_region:"Radio region",c_wifi:"Wi-Fi signal",c_outages:"Network losses in the last 7 days",c_power:"Power supply",c_temperature:"Temperature",c_disk:"Free space",
-h_unit_meshtasticd:"Unplug the power for 10 s. If that does not help, download the report.",h_unit_wmbus_sx1261:"Unplug the power for 10 s. If that does not help, the radio module may be loose.",h_unit_net_guard:"Run the installer again.",h_radio:"No meter has been heard for a long time. Check the antenna and cable.",h_meter_key:"The AES key is wrong or missing. Correct it under Meters.",h_meter_never:"Check the meter number. If it is right, move the antenna closer.",h_meter_stale:"The meter went silent or the signal is too weak. Check the antenna.",h_mesh_region:"Set the region under Meshtastic. The radio does not transmit without it.",h_wifi:"A weak signal risks dropouts. Move the device or use a network cable.",h_outages:"The device came back by itself. If this repeats, check the router.",h_power:"The voltage is too low. Use a 5 V 3 A supply and a short cable.",h_temperature:"Too hot. Allow some airflow.",h_disk:"The card is nearly full. Download the report.",
-err_login:"Please sign in again.",err_password:"Wrong password.",err_wait:"Too many attempts. Wait a minute.",err_request:"Invalid request.",err_name:"Enter a name of up to 40 characters.",err_name_used:"This name is already in use.",err_id:"The meter number has 8 characters: digits and letters a–f.",err_driver:"Invalid driver.",err_key:"The key has 32 characters: digits and letters A–F.",err_host:"Enter the broker address.",err_port:"The port is a number from 1 to 65535.",err_ssid:"Enter the network name.",err_wifi_password:"The Wi-Fi password has 8 to 63 characters.",err_join:"Could not join the network.",err_join_password:"Could not join. Check the password.",err_busy:"Already connecting. Wait a moment.",err_mesh:"Meshtastic does not answer. Try again in a minute.",err_long_name:"Enter a node name of up to 36 bytes.",err_short_name:"The short name has 1 to 4 plain characters.",err_region:"Choose a region and mode.",err_number:"Hops: 1–7, power: 12–20.",err_antenna:"Confirm that the antenna is connected."}};
+h_unit_meshtasticd:"Restart the device under Settings. If that does not help, report a bug and attach the log.",h_unit_wmbus_sx1261:"Restart the device under Settings. If that does not help, the radio module may be loose.",h_unit_net_guard:"Run the installer again.",h_radio:"No meter has been heard for a long time. Check the antenna and cable.",h_meter_key:"The AES key is wrong or missing. Correct it under Meters.",h_meter_never:"Check the meter number. If it is right, move the antenna closer.",h_meter_stale:"The meter went silent or the signal is too weak. Check the antenna.",h_mesh_region:"Set the region under Meshtastic. The radio does not transmit without it.",h_wifi:"A weak signal risks dropouts. Move the device or use a network cable.",h_outages:"The device came back by itself. If this repeats, check the router.",h_power:"The voltage has dropped since the last start. Use a 5 V 3 A supply and a short cable.",h_temperature:"Too hot. Allow some airflow.",h_disk:"The card is nearly full. Use a larger one or install the system again.",
+err_login:"Please sign in again.",err_password:"Wrong password.",err_wait:"Too many attempts. Wait a minute.",err_request:"Invalid request.",err_name:"Enter a name of up to 40 characters.",err_name_used:"This name is already in use.",err_id:"The meter number has 8 characters: digits and letters a–f.",err_driver:"Invalid driver.",err_key:"The key has 32 characters: digits and letters A–F.",err_host:"Enter the broker address.",err_port:"The port is a number from 1 to 65535.",err_ssid:"Enter the network name.",err_wifi_password:"The Wi-Fi password has 8 to 63 characters.",err_join:"Could not join the network.",err_join_password:"Could not join. Check the password.",err_busy:"Already connecting. Wait a moment.",err_mesh:"Meshtastic does not answer. Try again in a minute.",err_long_name:"Enter a node name of up to 36 bytes.",err_short_name:"The short name has 1 to 4 plain characters.",err_region:"Choose a region and mode.",err_number:"Hops: 1–7, power: 12–20.",err_antenna:"Confirm that the antenna is connected.",err_no_update:"There is no newer version.",err_update_busy:"An update is running. Wait until it finishes.",err_update:"The update could not be started."}};
 let lang;try{lang=localStorage.getItem("lang")}catch{}
 lang=lang||(navigator.language.startsWith("pl")?"pl":"en");
 const t=(k,...a)=>(T[lang][k]??k).replace(/\{(\d)\}/g,(_,i)=>a[i]);
@@ -105,8 +132,18 @@ electricity:"prąd",water:"woda","warm water":"ciepła woda","cold water":"zimna
 const word=w=>lang==="pl"?PL[w]||w:w;
 const quantity=(k,v)=>{const p=k.split("_"),u=UNIT[p.at(-1)];return u&&typeof v==="number"?{label:word(p.slice(0,-1).join(" ")),text:fmt(v)+" "+u}:null};
 
+const REPO="https://github.com/dampud/meshbus";
+const link=(key,href,cls="")=>h("a",{href,class:cls,target:"_blank",rel:"noopener"},t(key));
+const go=name=>()=>{tab=name;render();scrollTo(0,0)};
+function copyBox(value,label){const i=h("input",{value,readOnly:true,"aria-label":label}),b=button("copy","plain");
+  // The clipboard API needs HTTPS, which a device on a home network does not have.
+  b.onclick=()=>{i.select();document.execCommand("copy");note(t("copied"))};return h("div",{class:"copy"},i,b)}
+const hero=(level,title,text)=>h("section",{},h("div",{class:"hero"},h("span",{class:"dot "+level}),h("div",{},h("h2",{},title),text&&h("div",{class:"soft"},text))));
+function wait(title,text,done){clearInterval(timer);turn++;nav.hidden=true;view.replaceChildren(h("section",{},h("h2",{},title),h("p",{class:"soft"},text)));
+  const started=Date.now();timer=setInterval(async()=>{try{const i=await(await fetch("/api/info",{signal:AbortSignal.timeout(4000)})).json();if(await done(i,Date.now()-started))location.reload()}catch{}},4000)}
+const waitUpdate=()=>wait(t("up_run"),t("up_run_d"),async i=>i.version!==info.version||(i.logged_in&&!(await api("update")).running)||!i.logged_in);
 function wifiForm(first){
-  const box=h("section",{},h("h2",{},t(first?"welcome":"change")));
+  const box=first?h("section",{},h("h2",{},t("welcome"))):h("div");
   const list=h("select",{id:"net"}),hidden=field("ssid"),pass=field("wifi_password",{type:"password",autocomplete:"new-password"});hidden.node.hidden=true;
   const load=async()=>{const nets=await api("wifi/networks");list.replaceChildren(...nets.map(n=>h("option",{value:n.ssid},`${n.ssid} (${n.signal}%)`)),h("option",{value:""},t("other")));list.onchange()};
   list.onchange=()=>hidden.node.hidden=!!list.value;
@@ -117,9 +154,17 @@ function wifiForm(first){
 
 const tabs={
 async status(){
-  const s=await api("state"),bad=s.checks.filter(c=>c.level!=="ok"),level=s.problem?"error":bad.length?"warn":"ok";
-  const line=c=>h("div",{class:"row"},h("span",{class:"mark "+c.level},t("l_"+c.level)),h("div",{},t("c_"+c.id,c.detail),c.level!=="ok"&&h("div",{class:"soft"},t("h_"+c.id)),c.level==="ok"&&["wifi","disk"].includes(c.id)&&h("span",{class:"soft"},` ${c.detail}%`),c.id==="outages"&&h("span",{class:"soft"},` ${c.detail}`),c.id==="temperature"&&h("span",{class:"soft"},` ${c.detail} °C`)));
-  return[h("section",{},h("h2",{class:level},t(level==="ok"?"all_ok":"has_"+level)),...bad.map(line)),meterCards(s.meters),h("section",{},...s.checks.filter(c=>c.level==="ok").map(line))]},
+  const s=await api("state"),bad=s.checks.filter(c=>c.level!=="ok"),fine=s.checks.filter(c=>c.level==="ok"),level=s.problem?"error":bad.length?"warn":"ok";
+  const extra=c=>({wifi:` ${c.detail}%`,disk:` ${c.detail}%`,outages:` ${c.detail}`,temperature:` ${c.detail} °C`,mesh_region:` ${c.detail}`})[c.id];
+  const line=c=>h("div",{class:"row"},h("span",{class:"mark "+c.level},t("l_"+c.level)),h("div",{},t("c_"+c.id,c.detail),extra(c)&&c.detail!==""&&h("span",{class:"soft"},extra(c)),c.level!=="ok"&&h("div",{class:"soft"},t("h_"+c.id))));
+  const head=hero(level,t(level==="ok"?"all_ok":"has_"+level));head.append(...bad.map(line));
+  const more=h("details",{open:moreOpen},h("summary",{},t("details",fine.length)),fine.map(line));more.ontoggle=()=>moreOpen=more.open;head.append(more);
+  const u=s.update,news=u.available&&h("section",{class:"top"},h("strong",{},t("up_new",u.latest)),Object.assign(button("open","plain"),{onclick:go("settings")}));
+  const steps=[!s.meters.length&&["meter","meters"],(!s.region||s.region==="UNSET")&&["mesh","mesh"],!s.home_assistant.paired&&!s.mqtt&&["ha","ha"]].filter(Boolean);
+  let hidden;try{hidden=localStorage.getItem("hide_next")}catch{}
+  const next=steps.length>0&&!hidden&&h("section",{},h("div",{class:"top"},h("h2",{},t("next")),Object.assign(button("hide","plain"),{onclick:()=>{try{localStorage.setItem("hide_next","1")}catch{}next.remove()}})),
+    steps.map(([k,to])=>h("div",{class:"row"},h("div",{},h("strong",{},t("next_"+k)),h("div",{class:"soft"},t(`next_${k}_d`))),Object.assign(button("open","plain"),{onclick:go(to)}))));
+  return[head,news,next,...s.meters.map(meterCard)]},
 async meters(){
   const[s,heard]=await Promise.all([api("state"),api("heard")]);
   const form=m=>{clearInterval(timer);
@@ -133,7 +178,6 @@ async meters(){
   const draw=()=>rows.replaceChildren(...free.filter(x=>x.id.includes(search.input.value.trim().toLowerCase())).slice(0,40).map(x=>{const a=button("add","plain");a.onclick=()=>form({id:x.id});return h("div",{class:"row"},h("div",{},h("strong",{},x.id),h("div",{class:"soft"},`${word(x.media)} · ${x.manufacturer} · ${x.rssi} dBm · ${ago(x.age)}`)),a)}));
   search.input.oninput=draw;draw();
   return[mine,h("section",{},h("h2",{},t("near")),h("p",{class:"soft"},t(free.length?"near_hint":"near_none")),free.length>0&&search.node,rows)]},
-async wifi(){const w=await api("wifi");return[h("section",{},h("p",{},w.ssid?t("now_on",w.ssid,w.signal):t("on_cable")),w.error&&h("p",{class:"error"},t(w.error))),wifiForm(false)]},
 async mesh(){
   const box=h("section",{},h("h2",{},"Meshtastic"),h("p",{class:"soft"},t("mesh_intro"))),b=button("mesh_read"),out=h("div");
   b.onclick=act(b,async()=>{out.replaceChildren(h("p",{},t("working")));let m;try{m=await api("mesh")}catch(x){out.replaceChildren();throw x}
@@ -144,19 +188,48 @@ async mesh(){
     out.replaceChildren(h("p",{},t("mesh_nodes",m.id,m.nodes)),form)});
   box.append(h("div",{class:"actions"},b),out);
   return[box,h("section",{},h("a",{href:`https://${location.hostname}:9443/`,target:"_blank",rel:"noopener"},t("mesh_web")),h("p",{class:"soft"},t("mesh_web_hint")))]},
-async mqtt(){
+async ha(){
+  const s=await api("state"),a=s.home_assistant,live=a.age!=null&&a.age<300,my="https://my.home-assistant.io/redirect/";
+  const step=(k,...more)=>h("li",{},h("strong",{},t(k)),h("div",{class:"soft"},t(k+"_d")),more);
+  const steps=h("ol",{class:"steps"},
+    step("ha1",link("ha1_b",my+"hacs_repository/?owner=dampud&repository=meshbus&category=integration","button"),
+      h("details",{},h("summary",{},t("ha1_m")),h("p",{},t("ha1_m1")),h("p",{},t("ha1_m2")),copyBox(REPO,t("address")),h("p",{},t("ha1_m3")))),
+    step("ha2"),
+    step("ha3",s.address&&copyBox(s.address,t("address")),link("ha3_b",my+"config_flow_start/?domain=meshbus","button")));
+  const how=a.paired?h("section",{},h("details",{},h("summary",{},t("ha_how")),steps)):h("section",{},h("h2",{},t("ha_how")),steps);
+  return[a.paired?live?hero("ok",t("ha_on"),t("ha_on_d",ago(a.age))):hero("warn",t("ha_lost"),t("ha_lost_d")):hero("soft",t("ha_off"),t("ha_off_d")),how,
+    h("section",{},h("p",{},link("ha_mesh","https://github.com/meshtastic/home-assistant")),h("details",{},h("summary",{},t("mqtt_more")),await mqttForm()))]},
+async settings(){
+  const[w,s,u]=await Promise.all([api("wifi"),api("state"),api("update")]);
+  if(u.running){waitUpdate();return null}
+  const check=button("up_check","plain"),inst=h("button",{type:"button"},t("up_install",u.latest)),auto=h("input",{type:"checkbox",id:"auto",checked:u.auto});
+  check.onclick=act(check,async()=>{await api("update/check","POST");render()});
+  inst.onclick=act(inst,async()=>{if(confirm(t("up_sure",u.latest))){await api("update/install","POST");waitUpdate()}});
+  auto.onchange=async()=>{try{await api("update","POST",{auto:auto.checked});note(t("saved"))}catch(x){auto.checked=!auto.checked;note(t(x.message))}};
+  const updates=h("section",{},h("h2",{},t("updates")),h("p",{},t("up_installed")+" ",h("strong",{},u.installed)),
+    u.failed&&h("p",{class:"error"},t("up_failed",u.failed)),
+    u.available?h("p",{},h("strong",{},t("up_new",u.latest))," ",link("up_what",u.url)):h("p",{class:"soft"},u.error?t("up_error"):u.checked==null?t("up_none"):t("up_ok",ago(u.checked))),
+    h("div",{class:"actions"},u.available&&inst,check),h("label",{htmlFor:"auto"},auto,t("up_auto")),h("p",{class:"soft"},t("up_auto_d")));
+  const wifi=h("details",{open:!!w.error},h("summary",{},t("change")));let loaded=false;
+  const fill=()=>{if(wifi.open&&!loaded){loaded=true;wifi.append(wifiForm(false))}};wifi.ontoggle=fill;fill();
+  const re=button("restart","plain"),out=button("logout","plain");
+  re.onclick=act(re,async()=>{if(confirm(t("restart_sure"))){await api("restart","POST");wait(t("restarting"),t("restarting_d"),(i,ms)=>ms>25000)}});
+  out.onclick=act(out,async()=>{await api("logout","POST");info.logged_in=false;render()});
+  return[updates,
+    h("section",{},h("h2",{},t("wifi")),h("p",{},w.ssid?t("now_on",w.ssid,w.signal):t("on_cable")),w.error&&h("p",{class:"error"},t(w.error)),wifi),
+    h("section",{},h("h2",{},t("device")),h("dl",{},h("div",{},h("dt",{},t("address")),h("dd",{},s.address||"–")),h("div",{},h("dt",{},"MeshBus"),h("dd",{},s.serial))),h("div",{class:"actions"},re,out),
+      h("p",{class:"soft"},t("log_d")),h("p",{},h("a",{href:"/api/log",download:"meshbus-log.txt"},t("log"))," · ",link("report_bug",REPO+"/issues")))]}};
+async function mqttForm(){
   const m=await api("mqtt"),on=h("input",{type:"checkbox",id:"on",checked:m.enabled}),host=field("host",{value:m.host}),port=field("port",{type:"number",value:m.port}),user=field("user",{value:m.username}),pass=field("password",{type:"password",autocomplete:"new-password"},m.has_password&&t("kept")),ok=h("button",{},t("save"));
-  const f=h("form",{},h("label",{htmlFor:"on"},on,t("enabled")),host.node,port.node,user.node,pass.node,h("div",{class:"actions"},ok));
-  f.onsubmit=act(ok,async()=>{await api("mqtt","POST",{enabled:on.checked,host:host.input.value,port:port.input.value,username:user.input.value,password:pass.input.value});note(t("saved"));setTimeout(render,2500)});
-  return[h("section",{},h("h2",{},"MQTT"),h("p",{class:"soft"},t("mqtt_intro")),m.enabled&&h("p",{class:m.connected?"ok":"error"},t(m.connected?"mq_on":"mq_off")),f)]},
-async help(){const out=button("logout","plain");out.onclick=act(out,async()=>{await api("logout","POST");info.logged_in=false;render()});
-  return[h("section",{},h("h2",{},t("ha")),h("p",{},t("ha_hint"))),h("section",{},h("h2",{},t("report")),h("p",{class:"soft"},t("report_hint")),h("div",{class:"actions"},h("a",{href:"/api/report",download:"meshbus-report.txt"},t("report")),out))]}};
-function meterCards(meters){return h("section",{},h("h2",{},t("my")),!meters.length&&h("p",{class:"soft"},t("none")),meters.map(m=>{
+  const f=h("form",{},h("p",{class:"soft"},t("mqtt_intro")),m.enabled&&h("p",{class:m.connected?"ok":"error"},t(m.connected?"mq_on":"mq_off")),h("label",{htmlFor:"on"},on,t("enabled")),host.node,port.node,user.node,pass.node,h("div",{class:"actions"},ok));
+  f.onsubmit=act(ok,async()=>{await api("mqtt","POST",{enabled:on.checked,host:host.input.value,port:port.input.value,username:user.input.value,password:pass.input.value});note(t("saved"));setTimeout(render,2500)});return f}
+function meterCard(m){
   const all=Object.entries(m.values).map(([k,v])=>({k,q:quantity(k,v)})).filter(x=>x.q),main=all.find(x=>/^total_(energy_consumption|m3|energy)/.test(x.k))||all[0];
-  return h("div",{class:"row"},h("div",{},h("strong",{},m.name),main&&h("div",{class:"big"},main.q.text),h("div",{class:"values soft"},all.filter(x=>x!==main).slice(0,8).map(x=>h("span",{},`${x.q.label}: ${x.q.text}`))),h("div",{class:m.stale&&m.age!=null?"error":"soft"},m.age==null?t("waiting"):(m.stale?t("old")+", ":"")+ago(m.age))))}))}
+  return h("section",{},h("div",{class:"top"},h("h2",{},m.name),h("span",{class:m.stale&&m.age!=null?"error":"soft"},m.age==null?t("waiting"):(m.stale?t("old")+", ":"")+ago(m.age))),
+    main&&h("div",{class:"big"},main.q.text),all.length>1&&h("dl",{},all.filter(x=>x!==main).slice(0,8).map(x=>h("div",{},h("dt",{},x.q.label),h("dd",{},x.q.text)))))}
 function login(){const p=field("password",{type:"password",autocomplete:"current-password"},t("login_hint")),b=h("button",{},t("enter")),f=h("form",{},p.node,h("div",{class:"actions"},b));
   f.onsubmit=act(b,async()=>{await api("login","POST",{password:p.input.value});info.logged_in=true;tab="status";render()});view.replaceChildren(h("section",{},h("h2",{},t("login")),f))}
-let turn=0;
+let turn=0,moreOpen=false;
 async function render(){
   clearInterval(timer);const mine=++turn;document.documentElement.lang=lang;document.getElementById("lang").textContent=t("lang");
   document.getElementById("serial").textContent=info.serial?`${info.serial} · ${info.version}`:"";
@@ -164,8 +237,8 @@ async function render(){
   if(info.setup&&!info.logged_in)return view.replaceChildren(wifiForm(true));
   if(!info.logged_in)return login();
   nav.replaceChildren(...Object.keys(tabs).map(k=>{const b=h("button",{type:"button"},t(k));b.setAttribute("aria-current",k===tab);b.onclick=()=>{tab=k;render()};return b}));
-  try{const parts=await tabs[tab]();if(mine!==turn)return;view.replaceChildren(...parts);
-    if(tab==="status")timer=setInterval(async()=>{try{const p=await tabs.status();if(mine===turn)view.replaceChildren(...p)}catch{}},15000)
+  try{const parts=await tabs[tab]();if(mine!==turn||!parts)return;view.replaceChildren(...parts.filter(Boolean));
+    if(tab==="status")timer=setInterval(async()=>{try{const p=await tabs.status();if(mine===turn)view.replaceChildren(...p.filter(Boolean))}catch{}},15000)
   }catch(x){if(mine===turn&&x.message!=="err_login")view.replaceChildren(h("section",{},h("p",{class:"error"},t(x.message))))}}
 document.getElementById("lang").onclick=()=>{lang=lang==="pl"?"en":"pl";try{localStorage.setItem("lang",lang)}catch{}render()};
 api("info").then(i=>{info=i;render()}).catch(x=>view.replaceChildren(h("section",{},t(x.message))));

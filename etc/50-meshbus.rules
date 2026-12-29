@@ -1,6 +1,14 @@
-// The panel runs without root. Let it manage network connections.
+// The panel runs without root. Let it manage network connections, start the updater and restart the device.
 polkit.addRule(function (action, subject) {
-    if (subject.user === "meshbus-panel" && action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
+    if (subject.user !== "meshbus-panel") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    var update = action.id === "org.freedesktop.systemd1.manage-units" &&
+        action.lookup("unit") === "meshbus-update.service" && action.lookup("verb") === "start";
+    var restart = action.id === "org.freedesktop.login1.reboot" ||
+        action.id === "org.freedesktop.login1.reboot-multiple-sessions";
+    if (update || restart || action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
         return polkit.Result.YES;
     }
+    return polkit.Result.NOT_HANDLED;
 });

@@ -8,6 +8,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import AuthError, Client, MeshBusError
@@ -30,11 +31,20 @@ class Coordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
-            return await self.client.state()
+            data = await self.client.state()
         except AuthError as error:
             raise ConfigEntryAuthFailed from error
         except MeshBusError as error:
             raise UpdateFailed(str(error)) from error
+        self._note_version(data["version"])
+        return data
+
+    def _note_version(self, version: str) -> None:
+        """Show the new version on the device page after an update."""
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_device(identifiers={(DOMAIN, str(self.config_entry.unique_id))})
+        if device and device.sw_version != version:
+            registry.async_update_device(device.id, sw_version=version)
 
     def meter(self, meter_id: str) -> dict[str, Any] | None:
         """Return one meter, if the device still has it."""

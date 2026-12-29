@@ -16,6 +16,7 @@ from .health import Health
 from .mesh import Mesh
 from .meters import Meters, RadioProtocol
 from .mqtt import Mqtt
+from .updates import Updater
 from .web import Panel
 from .wifi import Wifi
 
@@ -43,11 +44,12 @@ async def main() -> None:
     mqtt = Mqtt(config, meters, serial)
     meters.listeners.append(mqtt.publish)
     health = Health(config, meters, wifi, mesh)
+    updater = Updater(config)
 
     loop = asyncio.get_running_loop()
     await loop.create_datagram_endpoint(
         lambda: RadioProtocol(meters), local_addr=("127.0.0.1", int(os.environ.get("MESHBUS_UDP_PORT", "9520"))))
-    runner = web.AppRunner(Panel(config, meters, wifi, mesh, health, mqtt, serial).app())
+    runner = web.AppRunner(Panel(config, meters, wifi, mesh, health, mqtt, updater, serial).app())
     await runner.setup()
     await web.TCPSite(runner, port=int(os.environ.get("MESHBUS_HTTP_PORT", "80"))).start()
     mqtt.restart()
@@ -55,7 +57,7 @@ async def main() -> None:
     stop = asyncio.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(name, stop.set)
-    jobs = [asyncio.create_task(meters.run())]
+    jobs = [asyncio.create_task(meters.run()), asyncio.create_task(updater.supervise())]
     if os.environ.get("MESHBUS_MANAGE_WIFI", "1") == "1":
         jobs.append(asyncio.create_task(wifi.supervise()))
     stopping = asyncio.create_task(stop.wait())

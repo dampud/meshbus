@@ -28,14 +28,24 @@ Jeśli po 2 minutach sieć `MeshBus-XXXX` pojawi się znowu, hasło do Wi-Fi by�
 
 ## Home Assistant
 
-1. W HACS dodaj repozytorium `https://github.com/dampud/meshbus` typu *Integracja* i zainstaluj **MeshBus**.
-2. Uruchom Home Assistant ponownie.
-3. Wejdź w **Ustawienia → Urządzenia oraz usługi**. Urządzenie będzie w sekcji *Wykryto*. Wpisz hasło z etykiety.
-4. Jeśli się nie pojawi, dodaj integrację MeshBus ręcznie i podaj adres IP urządzenia.
+Panel ma zakładkę **Home Assistant** z przyciskami, które prowadzą przez te same kroki. Potrzebny jest zainstalowany [HACS](https://hacs.xyz).
+
+1. Otwórz **HACS**, menu z trzema kropkami i **Niestandardowe repozytoria**. Wklej `https://github.com/dampud/meshbus`,
+   wybierz typ *Integracja* i naciśnij **Dodaj**.
+2. Wyszukaj **MeshBus** na liście HACS i naciśnij **Pobierz**.
+3. Uruchom Home Assistant ponownie.
+4. Wejdź w **Ustawienia → Urządzenia oraz usługi**. Urządzenie będzie w sekcji *Wykryto*. Wpisz hasło z etykiety.
+5. Jeśli się nie pojawi, dodaj integrację MeshBus ręcznie i podaj adres IP z panelu.
+
+## Aktualizacje
+
+Urządzenie raz na dobę sprawdza, czy jest nowa wersja. Zainstalujesz ją w panelu (**Ustawienia → Aktualizacje**) albo w Home
+Assistant. Możesz też włączyć instalowanie w nocy. Jeśli nowa wersja nie ruszy, urządzenie wróci do poprzedniej. Integrację w
+Home Assistant aktualizuje osobno HACS.
 
 ## Gdy coś nie działa
 
 Otwórz zakładkę **Stan**: pokazuje, co się zepsuło i co zrobić. Po zmianie routera lub hasła do Wi-Fi poczekaj ok. 12 minut.
 Urządzenie znów otworzy na 5 minut sieć `MeshBus-XXXX`.
 
-Raport dla osoby, która Ci pomaga, pobierzesz w zakładce **Pomoc**.
+Jeśli zgłaszasz błąd, dołącz dziennik z **Ustawienia → Urządzenie**.

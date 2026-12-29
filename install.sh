@@ -53,9 +53,10 @@ echo "== files"
 systemctl stop meshbusd wmbus-sx1261 meshtasticd 2>/dev/null || true
 install -m 0755 dist/meshtasticd dist/wmbusmeters dist/wmbus-sx1261 /usr/local/bin/
 install -m 0644 dist/libloragw.so /usr/local/lib/
-install -m 0755 radio/m1-reset guard/net-guard tools/meshbus-handover tools/meshbus-label /usr/local/sbin/
+install -m 0755 radio/m1-reset guard/net-guard tools/meshbus-handover tools/meshbus-label \
+    tools/meshbus-update /usr/local/sbin/
 rm -rf /usr/share/meshtasticd/web && mkdir -p /usr/share/meshtasticd && cp -r dist/web /usr/share/meshtasticd/web
-install -d /opt/meshbus /etc/meshtasticd /etc/avahi/services /etc/polkit-1/rules.d \
+install -d /opt/meshbus /var/lib/meshbus /etc/meshtasticd /etc/avahi/services /etc/polkit-1/rules.d \
     /etc/NetworkManager/conf.d /etc/NetworkManager/dnsmasq-shared.d /etc/systemd/journald.conf.d
 rm -rf /opt/meshbus/meshbusd && cp -r meshbusd /opt/meshbus/
 find /opt/meshbus/meshbusd -name __pycache__ -prune -exec rm -rf {} +
@@ -83,6 +84,10 @@ serial=$(tr -d : </sys/class/net/wlan0/address | tail -c 5 | tr '[:lower:]' '[:u
 hostnamectl set-hostname "meshbus-${serial,,}"
 sed -i "s/^127\.0\.1\.1.*/127.0.1.1\tmeshbus-${serial,,}/" /etc/hosts
 raspi-config nonint do_wifi_country "$COUNTRY"
+if [ "$(timedatectl show -p Timezone --value)" = Etc/UTC ]; then  # nobody chose one: take the country's first
+    zone=$(awk -v country="$COUNTRY" '$1 == country { print $3; exit }' /usr/share/zoneinfo/zone.tab)
+    timedatectl set-timezone "${zone:-Etc/UTC}"
+fi
 raspi-config nonint do_spi 0
 raspi-config nonint do_i2c 0
 
@@ -96,7 +101,9 @@ fi
 
 systemctl daemon-reload
 systemctl enable meshtasticd wmbus-sx1261 meshbusd net-guard.timer avahi-daemon
-echo
-meshbus-label
-echo "Reboot to finish: sudo reboot"
-echo "Before giving the device to someone else: sudo meshbus-handover"
+if [ -t 1 ]; then  # not when the updater runs this: the password must stay out of the log
+    echo
+    meshbus-label
+    echo "Reboot to finish: sudo reboot"
+    echo "Before giving the device to someone else: sudo meshbus-handover"
+fi

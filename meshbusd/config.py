@@ -18,6 +18,8 @@ DEFAULTS: dict[str, Any] = {
     "tokens": [],         # SHA-256 of tokens given to Home Assistant
     "mqtt": {"enabled": False, "host": "", "port": 1883, "username": "", "password": ""},
     "meters": [],         # {"name", "id", "driver", "key"}
+    "auto_update": False,
+    "mesh_region": "",    # as last seen, because asking meshtasticd interrupts its other clients
 }
 
 

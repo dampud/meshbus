@@ -82,6 +82,16 @@
       "problem": {
         "name": "Problem"
       }
+    },
+    "button": {
+      "restart": {
+        "name": "Uruchom ponownie"
+      }
+    },
+    "update": {
+      "software": {
+        "name": "Oprogramowanie"
+      }
     }
   }
 }

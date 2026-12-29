@@ -61,6 +61,12 @@ class Wifi:
         code, out = await run("ip", "-4", "route", "show", "default", timeout=5)
         return code == 0 and " via " in out
 
+    async def address(self) -> str:
+        """The address other devices on the network can use."""
+        code, out = await run("ip", "-4", "-o", "route", "get", "1.1.1.1", timeout=5)
+        match = re.search(r"\bsrc (\S+)", out)
+        return match[1] if code == 0 and match else ""
+
     async def saved_networks(self) -> list[str]:
         code, out = await self.nmcli("-t", "-f", "NAME,TYPE", "connection", "show")
         rows = [split_terse(line) for line in out.splitlines()] if code == 0 else []

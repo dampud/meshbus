@@ -6,7 +6,7 @@ import asyncio
 import ipaddress
 import secrets
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +18,8 @@ from .health import Health
 from .mesh import MAX_TX_POWER, PRESETS, REGIONS, Mesh
 from .meters import Meters
 from .mqtt import Mqtt
-from .wifi import AP_ADDRESS, Wifi
+from .updates import Updater
+from .wifi import AP_ADDRESS, Wifi, run
 
 Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
 STATIC = Path(__file__).parent / "static"
@@ -30,9 +31,10 @@ SETUP = {"/api/wifi", "/api/wifi/networks"}
 
 class Panel:
     def __init__(self, config: Config, meters: Meters, wifi: Wifi, mesh: Mesh, health: Health, mqtt: Mqtt,
-                 serial: str) -> None:
+                 updater: Updater, serial: str) -> None:
         self.config, self.meters, self.wifi, self.mesh = config, meters, wifi, mesh
-        self.health, self.mqtt, self.serial = health, mqtt, serial
+        self.health, self.mqtt, self.updater, self.serial = health, mqtt, updater, serial
+        self.reader_seen: float | None = None  # when Home Assistant last read the state
         self.sessions: dict[str, float] = {}
         self.failures: list[float] = []
         self.tasks: set[Any] = set()
@@ -48,7 +50,9 @@ class Panel:
             web.get("/api/wifi/networks", self.wifi_networks),
             web.get("/api/mesh", self.mesh_get), web.post("/api/mesh", self.mesh_set),
             web.get("/api/mqtt", self.mqtt_get), web.post("/api/mqtt", self.mqtt_set),
-            web.get("/api/report", self.report),
+            web.get("/api/update", self.update_get), web.post("/api/update", self.update_set),
+            web.post("/api/update/check", self.update_check), web.post("/api/update/install", self.update_install),
+            web.post("/api/restart", self.restart), web.get("/api/log", self.device_log),
             web.get("/{path:.*}", self.captive),
         ])
         return app
@@ -146,14 +150,32 @@ class Panel:
         await self._check_password(request)
         return web.json_response({"token": self.config.new_token(), "serial": self.serial})
 
+    def _later(self, action: Coroutine[Any, Any, Any]) -> None:
+        """Let this answer reach the browser before the connection goes away."""
+        async def wait_and_act() -> None:
+            await asyncio.sleep(1)
+            await action
+
+        task = asyncio.create_task(wait_and_act())
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+
     # --- state and settings
 
     async def state(self, request: web.Request) -> web.Response:
+        if request.headers.get("Authorization"):
+            self.reader_seen = time.time()
         checks = await self.health.checks()
         return web.json_response({
             "serial": self.serial, "version": VERSION, "name": self.config.data["name"],
             "meters": self.meters.state(), "checks": checks,
             "problem": any(c["level"] == "error" for c in checks),
+            "update": self.updater.state(), "region": self.config.data["mesh_region"],
+            "home_assistant": {
+                "paired": bool(self.config.data["tokens"]),
+                "age": None if self.reader_seen is None else round(time.time() - self.reader_seen),
+            },
+            "address": await self.wifi.address(), "mqtt": self.config.data["mqtt"]["enabled"],
         })
 
     async def heard(self, request: web.Request) -> web.Response:
@@ -183,21 +205,21 @@ class Panel:
         if self.wifi.busy:
             raise Invalid("err_busy")
 
-        async def join() -> None:
-            await asyncio.sleep(1)  # let this answer reach the phone before its network goes away
-            await self.wifi.join(ssid, password, bool(body.get("hidden")))
-
-        task = asyncio.create_task(join())
-        self.tasks.add(task)
-        task.add_done_callback(self.tasks.discard)
+        self._later(self.wifi.join(ssid, password, bool(body.get("hidden"))))
         return web.json_response({"address": f"http://meshbus-{self.serial.lower()}.local"}, status=202)
 
     async def mesh_get(self, request: web.Request) -> web.Response:
-        return web.json_response({**await self.mesh.get(), "regions": REGIONS, "presets": PRESETS,
+        return web.json_response({**self._remember(await self.mesh.get()), "regions": REGIONS, "presets": PRESETS,
                                   "max_tx_power": MAX_TX_POWER})
 
     async def mesh_set(self, request: web.Request) -> web.Response:
-        return web.json_response(await self.mesh.set(await self._body(request)))
+        return web.json_response(self._remember(await self.mesh.set(await self._body(request))))
+
+    def _remember(self, mesh: dict[str, Any]) -> dict[str, Any]:
+        if mesh["region"] != self.config.data["mesh_region"]:
+            self.config.data["mesh_region"] = mesh["region"]
+            self.config.save()
+        return mesh
 
     async def mqtt_get(self, request: web.Request) -> web.Response:
         settings = {k: v for k, v in self.config.data["mqtt"].items() if k != "password"}
@@ -209,6 +231,29 @@ class Panel:
         await asyncio.to_thread(self.mqtt.restart)
         return web.json_response({})
 
-    async def report(self, request: web.Request) -> web.Response:
+    # --- the device itself
+
+    async def update_get(self, request: web.Request) -> web.Response:
+        return web.json_response(self.updater.state())
+
+    async def update_set(self, request: web.Request) -> web.Response:
+        self.updater.set_auto((await self._body(request)).get("auto") is True)
+        return web.json_response(self.updater.state())
+
+    async def update_check(self, request: web.Request) -> web.Response:
+        await self.updater.check()
+        return web.json_response(self.updater.state())
+
+    async def update_install(self, request: web.Request) -> web.Response:
+        await self.updater.install()
+        return web.json_response(self.updater.state(), status=202)
+
+    async def restart(self, request: web.Request) -> web.Response:
+        if self.updater.state()["running"]:
+            raise Invalid("err_update_busy")
+        self._later(run("systemctl", "reboot", "--no-ask-password"))
+        return web.json_response({}, status=202)
+
+    async def device_log(self, request: web.Request) -> web.Response:
         return web.Response(text=await self.health.report(), headers={
-            "Content-Disposition": 'attachment; filename="meshbus-report.txt"'})
+            "Content-Disposition": 'attachment; filename="meshbus-log.txt"'})

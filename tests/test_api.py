@@ -7,6 +7,7 @@ from ipaddress import ip_address
 import pytest
 from aiohttp import ClientSession, CookieJar, web
 from homeassistant.config_entries import SOURCE_USER, SOURCE_ZEROCONF
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util import dt as dt_util
@@ -17,6 +18,7 @@ from meshbusd.health import Health
 from meshbusd.mesh import Mesh
 from meshbusd.meters import Meters
 from meshbusd.mqtt import Mqtt
+from meshbusd.updates import Updater
 from meshbusd.web import Panel
 from meshbusd.wifi import Wifi
 from tests.radio import AMIPLUS, line, t1
@@ -34,6 +36,7 @@ class Box:
         self.wifi = Wifi(self.config, tmp_path, "AB12")
         mesh = Mesh()
         self.health = Health(self.config, self.meters, self.wifi, mesh)
+        self.updater = Updater(self.config, tmp_path / "update.json")
         self.problem = False
 
         async def checks():
@@ -41,7 +44,7 @@ class Box:
 
         self.health.checks = checks
         self.panel = Panel(self.config, self.meters, self.wifi, mesh, self.health,
-                           Mqtt(self.config, self.meters, "AB12"), "AB12")
+                           Mqtt(self.config, self.meters, "AB12"), self.updater, "AB12")
 
 
 @pytest.fixture
@@ -62,7 +65,9 @@ async def test_access(box):
     async with ClientSession(cookie_jar=CookieJar(unsafe=True)) as session:
         for method, path in [("GET", "state"), ("GET", "heard"), ("POST", "meters"), ("DELETE", "meters/00254358"),
                              ("GET", "wifi"), ("POST", "wifi"), ("GET", "wifi/networks"), ("GET", "mesh"),
-                             ("POST", "mesh"), ("GET", "mqtt"), ("POST", "mqtt"), ("GET", "report")]:
+                             ("POST", "mesh"), ("GET", "mqtt"), ("POST", "mqtt"), ("GET", "log"), ("GET", "update"),
+                             ("POST", "update"), ("POST", "update/check"), ("POST", "update/install"),
+                             ("POST", "restart")]:
             async with session.request(method, url + path, json={}, headers=HEADERS) as r:
                 assert r.status == 401, path
         async with session.post(url + "login", json={"password": "label-password"}) as r:
@@ -118,7 +123,7 @@ async def test_report_hides_private_data(box):
         assert private not in text
 
 
-async def test_home_assistant(hass, box):
+async def test_home_assistant(hass, box, monkeypatch):
     found = ZeroconfServiceInfo(ip_address=ip_address("127.0.0.1"), ip_addresses=[ip_address("127.0.0.1")], port=80,
                                 hostname="meshbus-ab12.local.", type="_meshbus._tcp.local.",
                                 name="MeshBus._meshbus._tcp.local.", properties={})
@@ -170,6 +175,28 @@ async def test_home_assistant(hass, box):
         "9652.22", "energy", "total_increasing")
     problem = registry.async_get_entity_id("binary_sensor", "meshbus", "AB12_problem")
     assert hass.states.get(problem).state == "off"
+
+    # The device offers an update and Home Assistant starts it.
+    update = registry.async_get_entity_id("update", "meshbus", "AB12_software")
+    assert hass.states.get(update).state == "off"
+    box.updater.latest = {"version": "9.0.0", "url": "https://example.org"}
+    commands = []
+
+    async def run(*args, **kwargs):
+        commands.append(args)
+        return 0, ""
+
+    monkeypatch.setattr("meshbusd.updates.run", run)
+    monkeypatch.setattr("meshbusd.web.run", run)
+    await poll()
+    assert (hass.states.get(update).state, hass.states.get(update).attributes["latest_version"]) == ("on", "9.0.0")
+    await hass.services.async_call("update", "install", {"entity_id": update}, blocking=True)
+    assert commands == [("systemctl", "start", "--no-block", "--no-ask-password", "meshbus-update.service")]
+    await poll()
+    assert hass.states.get(update).attributes["in_progress"] is True
+    restart = registry.async_get_entity_id("button", "meshbus", "AB12_restart")
+    with pytest.raises(HomeAssistantError):  # not while an update runs
+        await hass.services.async_call("button", "press", {"entity_id": restart}, blocking=True)
 
     # An old reading must not look current.
     box.meters.readings["00254358"]["time"] = time.time() - 7 * 3600

@@ -1,0 +1,59 @@
+#!/bin/bash
+# Installs the newest release. If it does not come up, installs the previous one again.
+# Started by the panel or Home Assistant through meshbus-update.service.
+set -uo pipefail
+[ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
+work=/var/lib/meshbus
+python=/opt/meshbus/venv/bin/python
+units=(meshtasticd wmbus-sx1261 meshbusd)
+export DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1
+install -d -m 0755 "$work"
+cd /opt/meshbus || exit 1
+
+status() { # state version
+    printf '{"state": "%s", "version": "%s", "time": %s}\n' "$1" "$2" "$(date +%s)" >"$work/update.new"
+    chmod 0644 "$work/update.new"
+    mv "$work/update.new" "$work/update.json"
+}
+
+install_version() {
+    local source result=1
+    source=$(mktemp -d "$work/source.XXXXXX")
+    if curl -fsSL --retry 3 "https://github.com/dampud/meshbus/archive/refs/tags/v$1.tar.gz" |
+        tar -xz -C "$source" --strip-components=1 && grep -qx "VERSION = \"$1\"" "$source/meshbusd/__init__.py"; then
+        (cd "$source" && COUNTRY=$(raspi-config nonint get_wifi_country || true) && export COUNTRY=${COUNTRY:-PL} &&
+            ./install.sh) && result=0
+    fi
+    rm -rf "$source"
+    return $result
+}
+
+healthy() { # version
+    systemctl restart "${units[@]}"
+    for _ in $(seq 30); do
+        sleep 4
+        if curl -fsS --max-time 5 http://127.0.0.1/api/info 2>/dev/null | grep -qF "\"version\": \"$1\"" &&
+            systemctl is-active --quiet "${units[@]}"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+old=$($python -c 'from meshbusd import VERSION; print(VERSION)')
+new=$($python -m meshbusd.updates) || exit 0
+[[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+echo "updating from $old to $new"
+status running "$new"
+if install_version "$new" && healthy "$new"; then
+    echo "updated to $new"
+    status ok "$new"
+    exit 0
+fi
+echo "the update failed, making sure $old runs" >&2
+# A failed download changes nothing, so the old version may still be complete.
+if ! healthy "$old"; then
+    install_version "$old" && healthy "$old" || echo "$old does not start either" >&2
+fi
+status failed "$new"
+exit 1

@@ -11,7 +11,7 @@ from .api import Client
 from .const import DOMAIN
 from .coordinator import Coordinator, MeshBusEntry
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR, Platform.UPDATE]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MeshBusEntry) -> bool:

@@ -80,3 +80,11 @@ class Client:
     async def remove_meter(self, meter_id: str) -> None:
         """Remove a meter."""
         await self._request("DELETE", f"meters/{meter_id}")
+
+    async def install_update(self) -> None:
+        """Install the newest release on the device."""
+        await self._request("POST", "update/install")
+
+    async def restart(self) -> None:
+        """Restart the device."""
+        await self._request("POST", "restart")

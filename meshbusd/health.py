@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from . import VERSION
 from .config import Config
 from .mesh import Mesh
 from .meters import Meters
@@ -58,9 +59,8 @@ class Health:
                 result.append(check("meter_stale" if meter["stale"] else "meter_ok",
                                     "error" if meter["stale"] else "ok", meter["name"]))
 
-        if self.mesh.cached:
-            unset = self.mesh.cached["region"] == "UNSET"
-            result.append(check("mesh_region", "warn" if unset else "ok", self.mesh.cached["region"]))
+        if region := self.config.data["mesh_region"]:
+            result.append(check("mesh_region", "warn" if region == "UNSET" else "ok", region))
 
         wifi = await self.wifi.status()
         signal = wifi["signal"]
@@ -82,8 +82,8 @@ class Health:
         return result
 
     async def report(self) -> str:
-        """A text file for asking for help: no passwords, keys, meter numbers or readings."""
-        lines = ["MeshBus diagnostic report", time.strftime("%Y-%m-%d %H:%M:%S %z"), ""]
+        """The device log for a bug report: no passwords, keys, meter numbers or readings."""
+        lines = [f"MeshBus {VERSION} device log", time.strftime("%Y-%m-%d %H:%M:%S %z"), ""]
         _, uname = await run("uname", "-a", timeout=5)
         _, uptime = await run("uptime", timeout=5)
         lines += [uname, uptime, "", "== checks"]

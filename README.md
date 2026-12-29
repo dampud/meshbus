@@ -7,9 +7,8 @@ Turns a retired SenseCAP M1 (Helium) hotspot into two things at once:
 
 It needs no extra hardware and no RTL-SDR stick. [Instrukcja po polsku](docs/INSTALACJA.md)
 
-> **Status: 0.1.0, not yet installed on a clean device.** The radio code has been running on one SenseCAP M1
-> (WM1303, EU868) since November 2026. The installer, panel, setup network and Home Assistant
-> integration are new. They pass automated tests but still need a first run on real hardware.
+> **Status: 0.2.0, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
+> (WM1303, EU868). The setup network, the handover script and updates pass automated tests but are new on real hardware.
 
 ## What you get
 
@@ -54,10 +53,17 @@ At the next start the device opens its setup network. The label stays valid.
 
 ## Home Assistant
 
-Add this repository to HACS as an *Integration*, install **MeshBus** and restart. The device then shows up under
-**Settings → Devices & services → Discovered**. Enter the password from the label. Add meters under **Configure**.
+[![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dampud&repository=meshbus&category=integration)
+
+1. Use the button, or in [HACS](https://hacs.xyz) open the three-dot menu, **Custom repositories**, and add
+   `https://github.com/dampud/meshbus` as an *Integration*.
+2. Download **MeshBus** in HACS and restart Home Assistant.
+3. The device shows up under **Settings → Devices & services → Discovered**. Enter the password from the label. Add
+   meters under **Configure**.
 
 - `binary_sensor.…_problem` turns on when a check fails or the device cannot be reached.
+- `update.…_software` offers new versions of the device software and installs them. HACS updates the integration itself.
+- `button.…_restart` restarts the device.
 - [An alert blueprint](blueprints/automation/meshbus/alert.yaml) sends a message about it.
 - For the mesh itself, use the official [Meshtastic integration](https://github.com/meshtastic/home-assistant). It
   discovers this device too.
@@ -72,9 +78,15 @@ supplier provides the AES key, usually on request.
 
 The neighbours' meters appear in the list by number only. Their readings are neither decoded nor stored nor sent on.
 
+## Updates
+
+The device asks GitHub once a day for a new release. Install it in the panel under **Settings**, in Home Assistant, or let
+the device do it at night (off by default). The update runs as root and installs what the release page of this repository
+offers, checked against its SHA-256 file. If the new version does not start, the previous one is installed again.
+
 ## Troubleshooting
 
-The **Status** page names the fault and the fix. **Help → Download report** creates a text file without passwords,
+The **Status** page names the fault and the fix. **Settings → Download log** creates a text file without passwords,
 keys or meter numbers. Check it yourself before you post it.
 
 | Symptom | Cause |
