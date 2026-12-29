@@ -28,11 +28,12 @@ Jeśli po 2 minutach sieć `MeshBus-XXXX` pojawi się znowu, hasło do Wi-Fi by�
 
 ## Home Assistant
 
-Panel ma zakładkę **Home Assistant** z przyciskami, które prowadzą przez te same kroki. Potrzebny jest zainstalowany [HACS](https://hacs.xyz).
+Panel ma zakładkę **Home Assistant** z przyciskami, które prowadzą przez te same kroki.
 
-1. Otwórz **HACS**, menu z trzema kropkami i **Niestandardowe repozytoria**. Wklej `https://github.com/dampud/meshbus`,
-   wybierz typ *Integracja* i naciśnij **Dodaj**.
-2. Wyszukaj **MeshBus** na liście HACS i naciśnij **Pobierz**.
+1. Otwórz **Ustawienia → Marketplace**, naciśnij **Dodaj z linku** i wklej `https://github.com/dampud/meshbus`.
+   W Home Assistant starszym niż 2026.11 zamiast Marketplace jest [HACS](https://hacs.xyz): menu z trzema kropkami,
+   **Niestandardowe repozytoria**, typ *Integracja*.
+2. Otwórz **MeshBus** i naciśnij **Pobierz**.
 3. Uruchom Home Assistant ponownie.
 4. Wejdź w **Ustawienia → Urządzenia oraz usługi**. Urządzenie będzie w sekcji *Wykryto*. Wpisz hasło z etykiety.
 5. Jeśli się nie pojawi, dodaj integrację MeshBus ręcznie i podaj adres IP z panelu.
@@ -41,7 +42,7 @@ Panel ma zakładkę **Home Assistant** z przyciskami, które prowadzą przez te 
 
 Urządzenie raz na dobę sprawdza, czy jest nowa wersja. Zainstalujesz ją w panelu (**Ustawienia → Aktualizacje**) albo w Home
 Assistant. Możesz też włączyć instalowanie w nocy. Jeśli nowa wersja nie ruszy, urządzenie wróci do poprzedniej. Integrację w
-Home Assistant aktualizuje osobno HACS.
+Home Assistant aktualizuje osobno Marketplace.
 
 ## Gdy coś nie działa
 

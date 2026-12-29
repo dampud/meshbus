@@ -53,16 +53,16 @@ At the next start the device opens its setup network. The label stays valid.
 
 ## Home Assistant
 
-[![Add to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dampud&repository=meshbus&category=integration)
+[![Add to Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dampud&repository=meshbus&category=integration)
 
-1. Use the button, or in [HACS](https://hacs.xyz) open the three-dot menu, **Custom repositories**, and add
-   `https://github.com/dampud/meshbus` as an *Integration*.
-2. Download **MeshBus** in HACS and restart Home Assistant.
+1. Use the button, or open **Settings → Marketplace → Add from link** and enter `https://github.com/dampud/meshbus`.
+   Before Home Assistant 2026.11 the Marketplace is [HACS](https://hacs.xyz): three-dot menu, **Custom repositories**.
+2. Download **MeshBus** there and restart Home Assistant.
 3. The device shows up under **Settings → Devices & services → Discovered**. Enter the password from the label. Add
    meters under **Configure**.
 
 - `binary_sensor.…_problem` turns on when a check fails or the device cannot be reached.
-- `update.…_software` offers new versions of the device software and installs them. HACS updates the integration itself.
+- `update.…_software` offers new versions of the device software and installs them. The Marketplace updates the integration itself.
 - `button.…_restart` restarts the device.
 - [An alert blueprint](blueprints/automation/meshbus/alert.yaml) sends a message about it.
 - For the mesh itself, use the official [Meshtastic integration](https://github.com/meshtastic/home-assistant). It
