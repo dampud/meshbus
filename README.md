@@ -7,7 +7,7 @@ Turns a retired SenseCAP M1 (Helium) hotspot into two things at once:
 
 It needs no extra hardware and no RTL-SDR stick. [Instrukcja po polsku](docs/INSTALACJA.md)
 
-> **Status: 0.2.1, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
+> **Status: 0.2.2, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
 > (WM1303, EU868). The setup network, the handover script and updates pass automated tests but are new on real hardware.
 
 ## What you get
@@ -83,6 +83,17 @@ The neighbours' meters appear in the list by number only. Their readings are nei
 The device asks GitHub once a day for a new release. Install it in the panel under **Settings**, in Home Assistant, or let
 the device do it at night (off by default). The update runs as root and installs what the release page of this repository
 offers, checked against its SHA-256 file. If the new version does not start, the previous one is installed again.
+
+## Using the raw radio data in another program
+
+`meshbusd` can pass every received line to a local UDP port. Run `sudo systemctl edit meshbusd` and add:
+
+```ini
+[Service]
+Environment=MESHBUS_COPY_TO_PORT=9521
+```
+
+Each line is `ms;count;radio;rssi;offset;size;HEX`. Updates keep this setting.
 
 ## Troubleshooting
 

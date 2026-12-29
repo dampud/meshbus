@@ -211,8 +211,16 @@ class Meters:
 
 
 class RadioProtocol(asyncio.DatagramProtocol):
-    def __init__(self, meters: Meters) -> None:
-        self.meters = meters
+    """Receives the lines of both radios. Can pass a copy to another program on this device."""
+
+    def __init__(self, meters: Meters, copy_to_port: int = 0) -> None:
+        self.meters, self.copy_to_port = meters, copy_to_port
+        self.transport: asyncio.DatagramTransport | None = None
+
+    def connection_made(self, transport: asyncio.DatagramTransport) -> None:
+        self.transport = transport
 
     def datagram_received(self, data: bytes, addr: Any) -> None:
+        if self.copy_to_port and self.transport:
+            self.transport.sendto(data, ("127.0.0.1", self.copy_to_port))
         self.meters.on_line(data.decode("ascii", errors="replace"))

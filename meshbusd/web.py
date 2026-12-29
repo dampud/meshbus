@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import secrets
+import socket
 import time
 from collections.abc import Awaitable, Callable, Coroutine
 from pathlib import Path
@@ -207,7 +208,7 @@ class Panel:
             raise Invalid("err_busy")
 
         self._later(self.wifi.join(ssid, password, bool(body.get("hidden"))))
-        return web.json_response({"address": f"http://meshbus-{self.serial.lower()}.local"}, status=202)
+        return web.json_response({"address": f"http://{socket.gethostname()}.local"}, status=202)
 
     async def mesh_get(self, request: web.Request) -> web.Response:
         return web.json_response({**self._remember(await self.mesh.get()), "regions": REGIONS, "presets": PRESETS,
@@ -269,7 +270,7 @@ class Panel:
         code, svg = await run("qrencode", "-t", "SVG", "-m", "0", "-o", "-",
                               wifi_code(self.wifi.ssid, self.config.data["password"]), timeout=10)
         return web.json_response({"ssid": self.wifi.ssid, "password": self.config.data["password"],
-                                  "panel": f"meshbus-{self.serial.lower()}.local", "qr": svg if code == 0 else ""})
+                                  "panel": f"{socket.gethostname()}.local", "qr": svg if code == 0 else ""})
 
     async def restart(self, request: web.Request) -> web.Response:
         if self.updater.state()["running"]:

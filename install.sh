@@ -81,8 +81,10 @@ if [ ! -s /etc/meshbus/config.json ]; then
     chown meshbus-panel:meshbus-panel /etc/meshbus/config.json
 fi
 serial=$(tr -d : </sys/class/net/wlan0/address | tail -c 5 | tr '[:lower:]' '[:upper:]')
-hostnamectl set-hostname "meshbus-${serial,,}"
-sed -i "s/^127\.0\.1\.1.*/127.0.1.1\tmeshbus-${serial,,}/" /etc/hosts
+if [[ $(hostname) =~ ^(raspberrypi|meshbus)$ ]]; then  # keep a name somebody chose
+    hostnamectl set-hostname "meshbus-${serial,,}"
+    sed -i "s/^127\.0\.1\.1.*/127.0.1.1\tmeshbus-${serial,,}/" /etc/hosts
+fi
 raspi-config nonint do_wifi_country "$COUNTRY"
 # Etc/UTC and Europe/London are what the system image comes with: take the first zone of the country instead.
 if [[ $(timedatectl show -p Timezone --value) =~ ^(Etc/UTC|Europe/London)$ ]]; then

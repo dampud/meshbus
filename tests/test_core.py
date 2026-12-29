@@ -7,7 +7,7 @@ import stat
 import pytest
 
 from meshbusd.config import Config, Invalid
-from meshbusd.meters import Meters
+from meshbusd.meters import Meters, RadioProtocol
 from meshbusd.mqtt import describe
 from meshbusd.wifi import split_terse
 from meshbusd.wmbus import crc16, decode, parse_line
@@ -154,3 +154,23 @@ async def test_reading_through_real_wmbusmeters(tmp_path):
         job.cancel()
         await asyncio.gather(job, return_exceptions=True)
         await meters._stop_process()
+
+
+async def test_radio_lines_are_copied(tmp_path, socket_enabled):
+    received = asyncio.get_running_loop().create_future()
+
+    class Listener(asyncio.DatagramProtocol):
+        def datagram_received(self, data, addr):
+            received.set_result(data)
+
+    loop = asyncio.get_running_loop()
+    listener, _ = await loop.create_datagram_endpoint(Listener, local_addr=("127.0.0.1", 0))
+    meters = Meters(Config(tmp_path / "c.json"), tmp_path)
+    radio, _ = await loop.create_datagram_endpoint(
+        lambda: RadioProtocol(meters, listener.get_extra_info("sockname")[1]), local_addr=("127.0.0.1", 0))
+    text = line(t1(AMIPLUS)).encode()
+    listener.sendto(text, radio.get_extra_info("sockname"))
+    assert await asyncio.wait_for(received, 5) == text
+    assert "00254358" in meters.heard
+    radio.close()
+    listener.close()

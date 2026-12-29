@@ -47,8 +47,10 @@ async def main() -> None:
     updater = Updater(config)
 
     loop = asyncio.get_running_loop()
+    copy_to_port = int(os.environ.get("MESHBUS_COPY_TO_PORT", "0"))
     await loop.create_datagram_endpoint(
-        lambda: RadioProtocol(meters), local_addr=("127.0.0.1", int(os.environ.get("MESHBUS_UDP_PORT", "9520"))))
+        lambda: RadioProtocol(meters, copy_to_port),
+        local_addr=("127.0.0.1", int(os.environ.get("MESHBUS_UDP_PORT", "9520"))))
     runner = web.AppRunner(Panel(config, meters, wifi, mesh, health, mqtt, updater, serial).app())
     await runner.setup()
     await web.TCPSite(runner, port=int(os.environ.get("MESHBUS_HTTP_PORT", "80"))).start()
