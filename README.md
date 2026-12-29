@@ -7,7 +7,7 @@ Turns a retired SenseCAP M1 (Helium) hotspot into two things at once:
 
 It needs no extra hardware and no RTL-SDR stick. [Instrukcja po polsku](docs/INSTALACJA.md)
 
-> **Status: 0.2.0, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
+> **Status: 0.2.1, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
 > (WM1303, EU868). The setup network, the handover script and updates pass automated tests but are new on real hardware.
 
 ## What you get
