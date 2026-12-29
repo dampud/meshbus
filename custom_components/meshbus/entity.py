@@ -11,20 +11,20 @@ from .const import DOMAIN
 from .coordinator import Coordinator
 
 
-def box_info(coordinator: Coordinator) -> DeviceInfo:
+def box_info(coordinator: Coordinator) -> dict[str, Any]:
     """Describe the device itself."""
-    return DeviceInfo(
+    return dict(
         identifiers={(DOMAIN, str(coordinator.config_entry.unique_id))}, name=coordinator.device_name,
         manufacturer="MeshBus", model="SenseCAP M1", sw_version=coordinator.data["version"],
         configuration_url=f"http://{coordinator.client.host}/",
     )
 
 
-def via_box(coordinator: Coordinator) -> DeviceInfo:
+def via_box(coordinator: Coordinator) -> dict[str, Any]:
     """Link a meter to the device; the parameter was renamed in Home Assistant 2026.8."""
     if "via_device_id" in DeviceInfo.__annotations__:
-        return DeviceInfo(via_device_id=coordinator.box_device_id)  # type: ignore[typeddict-unknown-key]
-    return DeviceInfo(via_device=(DOMAIN, str(coordinator.config_entry.unique_id)))
+        return {"via_device_id": coordinator.box_device_id}
+    return {"via_device": (DOMAIN, str(coordinator.config_entry.unique_id))}
 
 
 class BoxEntity(CoordinatorEntity[Coordinator]):
@@ -38,7 +38,7 @@ class BoxEntity(CoordinatorEntity[Coordinator]):
         serial = coordinator.config_entry.unique_id
         self._attr_unique_id = f"{serial}_{key}"
         self._attr_translation_key = key
-        self._attr_device_info = box_info(coordinator)
+        self._attr_device_info = DeviceInfo(**box_info(coordinator))
 
 
 class MeterEntity(CoordinatorEntity[Coordinator]):
