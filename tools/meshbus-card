@@ -5,10 +5,10 @@
 # install.sh deletes these files from the device, because they hold the passwords.
 set -euo pipefail
 boot=${1:-/Volumes/bootfs}
-[ -f "$boot/cmdline.txt" ] && [ -f "$boot/user-data" ] || {
+if [ ! -f "$boot/cmdline.txt" ] || [ ! -f "$boot/user-data" ]; then
     echo "No Raspberry Pi OS card at $boot. Take the card out and put it back in." >&2
     exit 1
-}
+fi
 
 quote() { # text as a YAML double-quoted string
     local text=${1//\\/\\\\}
@@ -20,7 +20,7 @@ user=${user:-serwis}
 [[ $user =~ ^[a-z][a-z0-9-]{0,30}$ ]] || { echo "Use lower-case letters, digits and -" >&2; exit 1; }
 read -rsp "Password for $user: " password; echo
 read -rsp "Again: " again; echo
-[ -n "$password" ] && [ "$password" = "$again" ] || { echo "The passwords differ or are empty" >&2; exit 1; }
+if [ -z "$password" ] || [ "$password" != "$again" ]; then echo "The passwords differ or are empty" >&2; exit 1; fi
 read -rp "Wi-Fi name (empty: none): " ssid
 if [ -n "$ssid" ]; then
     read -rsp "Wi-Fi password: " psk; echo
