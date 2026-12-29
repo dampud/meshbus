@@ -23,7 +23,7 @@ class BoxEntity(CoordinatorEntity[Coordinator]):
         self._attr_unique_id = f"{serial}_{key}"
         self._attr_translation_key = key
         self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, str(serial))}, name=f"MeshBus {serial}", manufacturer="MeshBus",
+            identifiers={(DOMAIN, str(serial))}, name=coordinator.device_name, manufacturer="MeshBus",
             model="SenseCAP M1", sw_version=coordinator.data["version"],
             configuration_url=f"http://{coordinator.client.host}/",
         )

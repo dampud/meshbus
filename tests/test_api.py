@@ -8,6 +8,7 @@ import pytest
 from aiohttp import ClientSession, CookieJar, web
 from homeassistant.config_entries import SOURCE_USER, SOURCE_ZEROCONF
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.util import dt as dt_util
@@ -67,7 +68,7 @@ async def test_access(box):
                              ("GET", "wifi"), ("POST", "wifi"), ("GET", "wifi/networks"), ("GET", "mesh"),
                              ("POST", "mesh"), ("GET", "mqtt"), ("POST", "mqtt"), ("GET", "log"), ("GET", "update"),
                              ("POST", "update"), ("POST", "update/check"), ("POST", "update/install"),
-                             ("POST", "restart")]:
+                             ("POST", "restart"), ("POST", "name"), ("POST", "password"), ("POST", "label")]:
             async with session.request(method, url + path, json={}, headers=HEADERS) as r:
                 assert r.status == 401, path
         async with session.post(url + "login", json={"password": "label-password"}) as r:
@@ -86,6 +87,35 @@ async def test_access(box):
             assert r.status == 200
         async with session.get(url + "state") as r:
             assert r.status == 401
+
+
+async def test_name_and_password(box, monkeypatch):
+    async def run(*args, **kwargs):
+        return 0, "<svg>" + args[-1]
+
+    monkeypatch.setattr("meshbusd.web.run", run)
+    url = f"http://{box.host}/api/"
+    async with (ClientSession(cookie_jar=CookieJar(unsafe=True), headers=HEADERS) as one,
+                ClientSession(cookie_jar=CookieJar(unsafe=True), headers=HEADERS) as two):
+        async def post(session, path, **body):
+            async with session.post(url + path, json=body) as r:
+                return r.status, await r.json()
+
+        for session in (one, two):
+            assert (await post(session, "login", password="label-password"))[0] == 200
+        assert await post(one, "name", name="  Dom   u  Jana ") == (200, {"name": "Dom u Jana"})
+        assert (await post(one, "name", name=" "))[1] == {"error": "err_name"}
+        assert (await post(one, "password", password="wrong", new="new-password"))[1] == {"error": "err_password"}
+        for bad in ("short", "with space 1", "zażółć-gęślą", "x" * 64):
+            assert (await post(one, "password", password="label-password", new=bad))[1] == {"error": "err_new_password"}
+        token = box.config.new_token()
+        status, label = await post(one, "password", password="label-password", new='new;pass"1')
+        assert (status, label["qr"]) == (200, '<svg>WIFI:T:WPA;S:MeshBus-AB12;P:new\\;pass\\"1;;')
+        for session, expected in ((one, 200), (two, 401)):
+            async with session.get(url + "state") as r:
+                assert r.status == expected
+        assert box.config.check_token(token) and Config(box.config.path).check_password('new;pass"1')
+        assert (await post(two, "login", password="label-password"))[1] == {"error": "err_password"}
 
 
 async def test_password_guessing_is_slowed(box):
@@ -175,6 +205,11 @@ async def test_home_assistant(hass, box, monkeypatch):
         "9652.22", "energy", "total_increasing")
     problem = registry.async_get_entity_id("binary_sensor", "meshbus", "AB12_problem")
     assert hass.states.get(problem).state == "off"
+
+    # A new name in the panel reaches the device page.
+    box.config.set_name("Strych")
+    await poll()
+    assert dr.async_get(hass).async_get_device(identifiers={("meshbus", "AB12")}).name == "Strych"
 
     # The device offers an update and Home Assistant starts it.
     update = registry.async_get_entity_id("update", "meshbus", "AB12_software")

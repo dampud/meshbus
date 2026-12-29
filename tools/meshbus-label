@@ -4,7 +4,8 @@ set -eu
 [ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
 serial=$(tr -d : </sys/class/net/wlan0/address | tail -c 5 | tr '[:lower:]' '[:upper:]')
 password=$(python3 -c 'import json; print(json.load(open("/etc/meshbus/config.json"))["password"])')
-qrencode -t ANSIUTF8 "WIFI:T:WPA;S:MeshBus-$serial;P:$password;;"
+escaped=$(printf '%s' "$password" | sed 's/[\\;,:"]/\\&/g')
+qrencode -t ANSIUTF8 "WIFI:T:WPA;S:MeshBus-$serial;P:$escaped;;"
 echo "Wi-Fi:  MeshBus-$serial"
 echo "Hasło / password:  $password"
 echo "Panel:  http://meshbus-$(echo "$serial" | tr '[:upper:]' '[:lower:]').local"

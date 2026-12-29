@@ -13,7 +13,7 @@ from typing import Any
 from aiohttp import web
 
 from . import VERSION
-from .config import Config, Invalid
+from .config import Config, Invalid, wifi_code
 from .health import Health
 from .mesh import MAX_TX_POWER, PRESETS, REGIONS, Mesh
 from .meters import Meters
@@ -52,7 +52,8 @@ class Panel:
             web.get("/api/mqtt", self.mqtt_get), web.post("/api/mqtt", self.mqtt_set),
             web.get("/api/update", self.update_get), web.post("/api/update", self.update_set),
             web.post("/api/update/check", self.update_check), web.post("/api/update/install", self.update_install),
-            web.post("/api/restart", self.restart), web.get("/api/log", self.device_log),
+            web.post("/api/name", self.name_set), web.post("/api/password", self.password_set),
+            web.post("/api/label", self.label), web.post("/api/restart", self.restart), web.get("/api/log", self.device_log),
             web.get("/{path:.*}", self.captive),
         ])
         return app
@@ -247,6 +248,28 @@ class Panel:
     async def update_install(self, request: web.Request) -> web.Response:
         await self.updater.install()
         return web.json_response(self.updater.state(), status=202)
+
+    async def name_set(self, request: web.Request) -> web.Response:
+        self.config.set_name(str((await self._body(request)).get("name", "")))
+        return web.json_response({"name": self.config.data["name"]})
+
+    async def password_set(self, request: web.Request) -> web.Response:
+        await self._check_password(request)
+        self.config.set_password(str((await self._body(request)).get("new", "")))
+        # Sign out every other browser. Home Assistant keeps its own token.
+        mine = request.cookies.get("session", "")
+        self.sessions = {k: v for k, v in self.sessions.items() if k == mine}
+        return await self._label()
+
+    async def label(self, request: web.Request) -> web.Response:
+        await self._check_password(request)
+        return await self._label()
+
+    async def _label(self) -> web.Response:
+        code, svg = await run("qrencode", "-t", "SVG", "-m", "0", "-o", "-",
+                              wifi_code(self.wifi.ssid, self.config.data["password"]), timeout=10)
+        return web.json_response({"ssid": self.wifi.ssid, "password": self.config.data["password"],
+                                  "panel": f"meshbus-{self.serial.lower()}.local", "qr": svg if code == 0 else ""})
 
     async def restart(self, request: web.Request) -> web.Response:
         if self.updater.state()["running"]:

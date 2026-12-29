@@ -51,6 +51,20 @@ class Config:
         stored = self.data["password"]
         return bool(stored) and hmac.compare_digest(stored.encode(), given.encode())
 
+    def set_password(self, new: str) -> None:
+        # It is also the WPA2 password of the setup network, which allows 8 to 63 ASCII characters.
+        if not re.fullmatch(r"[\x21-\x7e]{8,63}", new):
+            raise Invalid("err_new_password")
+        self.data["password"] = new
+        self.save()
+
+    def set_name(self, name: str) -> None:
+        name = " ".join(name.split())
+        if not 1 <= len(name) <= 40 or not name.isprintable():
+            raise Invalid("err_name")
+        self.data["name"] = name
+        self.save()
+
     def new_token(self) -> str:
         token = secrets.token_urlsafe(32)
         self.data["tokens"] = [*self.data["tokens"], _digest(token)][-10:]
@@ -101,6 +115,12 @@ class Config:
             "password": str(password) if password else self.data["mqtt"]["password"],
         }
         self.save()
+
+
+def wifi_code(ssid: str, password: str) -> str:
+    """Text of the QR code that joins a phone to the setup network."""
+    escaped = re.sub(r'([\\;,:"])', r"\\\1", password)
+    return f"WIFI:T:WPA;S:{ssid};P:{escaped};;"
 
 
 def _digest(token: str) -> str:

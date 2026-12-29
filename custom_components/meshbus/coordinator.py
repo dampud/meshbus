@@ -36,15 +36,23 @@ class Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise ConfigEntryAuthFailed from error
         except MeshBusError as error:
             raise UpdateFailed(str(error)) from error
-        self._note_version(data["version"])
+        self._note_changes(data)
         return data
 
-    def _note_version(self, version: str) -> None:
-        """Show the new version on the device page after an update."""
+    @property
+    def device_name(self) -> str:
+        """The name from the panel, or the one on the label."""
+        return self._name(self.data)
+
+    def _name(self, data: dict[str, Any]) -> str:
+        return data["name"] if data["name"] != "MeshBus" else f"MeshBus {self.config_entry.unique_id}"
+
+    def _note_changes(self, data: dict[str, Any]) -> None:
+        """Show a new version or name on the device page."""
         registry = dr.async_get(self.hass)
         device = registry.async_get_device(identifiers={(DOMAIN, str(self.config_entry.unique_id))})
-        if device and device.sw_version != version:
-            registry.async_update_device(device.id, sw_version=version)
+        if device and (device.sw_version, device.name) != (data["version"], self._name(data)):
+            registry.async_update_device(device.id, sw_version=data["version"], name=self._name(data))
 
     def meter(self, meter_id: str) -> dict[str, Any] | None:
         """Return one meter, if the device still has it."""
