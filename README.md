@@ -31,6 +31,7 @@ more. Only the WM1303 has been tested.
 
 1. Write **Raspberry Pi OS Lite (64-bit)**, based on Debian 13, to a card with Raspberry Pi Imager. In the settings,
    enable SSH and enter your Wi-Fi.
+   If Imager does not work, write the image with another tool, then run `tools/meshbus-card` on a Mac.
 2. Log in over SSH and run:
 
    ```sh

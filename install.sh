@@ -86,6 +86,14 @@ raspi-config nonint do_wifi_country "$COUNTRY"
 raspi-config nonint do_spi 0
 raspi-config nonint do_i2c 0
 
+# The settings from Raspberry Pi Imager are applied by now. Their files hold the passwords, and
+# cloud-init would write the old host name back.
+if [ -d /etc/cloud ]; then
+    timeout 300 cloud-init status --wait >/dev/null 2>&1 || true
+    touch /etc/cloud/cloud-init.disabled
+    rm -rf /var/lib/cloud /boot/firmware/user-data /boot/firmware/network-config
+fi
+
 systemctl daemon-reload
 systemctl enable meshtasticd wmbus-sx1261 meshbusd net-guard.timer avahi-daemon
 echo

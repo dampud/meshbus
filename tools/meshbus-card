@@ -1,0 +1,66 @@
+#!/bin/bash
+# Sets the user, SSH and Wi-Fi on a card with a fresh Raspberry Pi OS Lite (Debian 13), for when
+# Raspberry Pi Imager cannot be used. Write the image with any tool, put the card back in, then:
+#   tools/meshbus-card [boot partition, default /Volumes/bootfs]
+# install.sh deletes these files from the device, because they hold the passwords.
+set -euo pipefail
+boot=${1:-/Volumes/bootfs}
+[ -f "$boot/cmdline.txt" ] && [ -f "$boot/user-data" ] || {
+    echo "No Raspberry Pi OS card at $boot. Take the card out and put it back in." >&2
+    exit 1
+}
+
+quote() { # text as a YAML double-quoted string
+    local text=${1//\\/\\\\}
+    printf '"%s"' "${text//\"/\\\"}"
+}
+
+read -rp "User name [serwis]: " user
+user=${user:-serwis}
+[[ $user =~ ^[a-z][a-z0-9-]{0,30}$ ]] || { echo "Use lower-case letters, digits and -" >&2; exit 1; }
+read -rsp "Password for $user: " password; echo
+read -rsp "Again: " again; echo
+[ -n "$password" ] && [ "$password" = "$again" ] || { echo "The passwords differ or are empty" >&2; exit 1; }
+read -rp "Wi-Fi name (empty: none): " ssid
+if [ -n "$ssid" ]; then
+    read -rsp "Wi-Fi password: " psk; echo
+    [ ${#psk} -ge 8 ] || { echo "A Wi-Fi password has at least 8 characters" >&2; exit 1; }
+fi
+
+cat >"$boot/user-data" <<YAML
+#cloud-config
+hostname: meshbus
+users:
+  - name: $user
+    groups: users,adm,sudo,netdev,video,plugdev,gpio,spi,i2c
+    shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: $(quote "$password")
+enable_ssh: true
+ssh_pwauth: true
+runcmd:
+  - [rfkill, unblock, wifi]
+  - [nmcli, radio, wifi, "on"]
+YAML
+touch "$boot/ssh"
+if [ -n "$ssid" ]; then
+    cat >"$boot/network-config" <<YAML
+network:
+  version: 2
+  wifis:
+    wlan0:
+      dhcp4: true
+      optional: true
+      regulatory-domain: "${COUNTRY:-PL}"
+      access-points:
+        $(quote "$ssid"):
+          password: $(quote "$psk")
+YAML
+    if ! grep -q ieee80211_regdom "$boot/cmdline.txt"; then
+        line=$(head -n 1 "$boot/cmdline.txt")
+        echo "$line cfg80211.ieee80211_regdom=${COUNTRY:-PL}" >"$boot/cmdline.txt"
+    fi
+fi
+sync
+if [ "$(uname)" = Darwin ] && [ "$#" = 0 ]; then diskutil eject "$boot"; fi
+echo "Done. Put the card into the device."
