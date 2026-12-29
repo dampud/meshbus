@@ -35,7 +35,7 @@ if [ "${1-}" != --build ] && [ ! -x dist/meshtasticd ]; then
 fi
 if [ "${1-}" = --build ] || [ ! -x dist/meshtasticd ]; then
     apt-get install -y -q --no-install-recommends git build-essential pkg-config \
-        libgpiod-dev libi2c-dev libulfius-dev liborcania-dev libyaml-cpp-dev libuv1-dev libusb-1.0-0-dev \
+        libgpiod-dev libi2c-dev libulfius-dev liborcania-dev libyaml-cpp-dev libjsoncpp-dev libuv1-dev libusb-1.0-0-dev \
         libbluetooth-dev librtlsdr-dev libxml2-dev libssl-dev
     ./build.sh
 fi

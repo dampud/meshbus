@@ -13,7 +13,7 @@ jobs:
       - run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl git build-essential pkg-config python3-venv \
-            libgpiod-dev libi2c-dev libulfius-dev liborcania-dev libyaml-cpp-dev libuv1-dev libusb-1.0-0-dev \
+            libgpiod-dev libi2c-dev libulfius-dev liborcania-dev libyaml-cpp-dev libjsoncpp-dev libuv1-dev libusb-1.0-0-dev \
             libbluetooth-dev librtlsdr-dev libxml2-dev libssl-dev
       - uses: actions/checkout@v4
       - run: ./build.sh
