@@ -1,0 +1,120 @@
+#!/bin/bash
+# Why does the device disappear or restart? Changes nothing.
+#   meshbus-diagnose              report on power, sudden stops, card, heat and network
+#   meshbus-diagnose --test 30    30 minutes of full load, then a verdict
+set -u
+STATE=${MESHBUS_WATCH_STATE:-/var/lib/meshbus-watch}
+problems=0
+title() { printf '\n== %s\n' "$*"; }
+ok() { echo "ok       $*"; }
+bad() { echo "PROBLEM  $*"; problems=$((problems + 1)); }
+number() { echo "${1//[^0-9]/}"; }
+
+power_bits() { # value of get_throttled
+    local value=$(($1))
+    if ((value & 0x1)); then bad "the voltage is too low right now"; fi
+    if ((value & 0x4)); then bad "the processor is being slowed down right now"; fi
+    if ((value & 0x10000)); then bad "the voltage was too low at some time since the start"; fi
+    if ((value & 0x80000)); then bad "the processor reached its heat limit since the start"; fi
+    if ((value == 0)); then ok "no low voltage and no overheating since the start"; fi
+}
+
+stops() {
+    python3 - "$STATE/stops" <<'PY'
+import json
+import sys
+import time
+try:
+    rows = [json.loads(line) for line in open(sys.argv[1])]
+except (OSError, ValueError):
+    rows = []
+for r in rows[-10:]:
+    off = r["off"]
+    if off is None:
+        kind = "time off unknown"
+    elif off < 45:
+        kind = f"off about {off} s: a short power cut, or a reset by the board"
+    elif off < 150:
+        kind = f"off about {off} s: a power cut, or it froze and the watchdog restarted it"
+    else:
+        kind = f"off about {round(off / 60)} min: no power, or it could not start"
+    print(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(r['time']))}  ran {round(r['uptime'] / 60)} min, {kind}")
+    print(f"    just before: {r['temperature']}, power {r['power']}, load {r['load']}, {r['free_mb']} MB free,"
+          f" reset {r.get('reset') or '?'}")
+sys.exit(1 if rows else 0)
+PY
+}
+
+report() {
+    title "Power and heat"
+    echo "running: $(uptime -p), $(vcgencmd measure_temp), $(vcgencmd get_throttled)"
+    power_bits "$(vcgencmd get_throttled | cut -d= -f2)"
+    local dips
+    dips=$(journalctl -k --since "7 days ago" --no-pager 2>/dev/null | grep -ci "undervoltage detected")
+    if [ "$dips" -gt 0 ]; then bad "low voltage reported $dips times in 7 days"; fi
+
+    title "Sudden stops (no clean shutdown)"
+    if stops; then ok "none recorded"; else bad "see above. Did somebody unplug it? If not, test the power supply first"; fi
+
+    title "Starts of the system"
+    journalctl --list-boots --no-pager 2>/dev/null | tail -n 8
+    if [ "$(journalctl --list-boots --no-pager 2>/dev/null | grep -c '^ *-1 ')" -gt 0 ]; then
+        echo "-- last lines before the current start (a clean shutdown ends with 'Journal stopped')"
+        journalctl -b -1 -n 6 --no-pager -o short-iso 2>/dev/null
+    fi
+
+    title "Memory card"
+    local errors free
+    errors=$(journalctl -k --since "7 days ago" --no-pager 2>/dev/null |
+        grep -Ei "mmc[0-9].*(error|timeout|timed out)|I/O error|EXT4-fs (error|warning)|remounting filesystem read-only")
+    if [ -n "$errors" ]; then bad "errors in the system log:"; tail -n 5 <<<"$errors"; else ok "no errors in the system log"; fi
+    if findmnt -no OPTIONS / | grep -qw ro; then bad "the card is read-only"; fi
+    free=$(number "$(df --output=pcent / | tail -n 1)")
+    if [ "$free" -gt 90 ]; then bad "the card is $free% full"; else ok "$free% used"; fi
+
+    title "Crashes"
+    errors=$(journalctl -k --since "7 days ago" --no-pager 2>/dev/null | grep -E "Oops|Kernel panic|Out of memory|blocked for more than")
+    if [ -n "$errors" ]; then bad "the system reported:"; tail -n 5 <<<"$errors"; else ok "none in the system log"; fi
+
+    title "Network"
+    iw dev wlan0 link 2>/dev/null | grep -E "signal|Not connected" | sed 's/^[[:space:]]*//'
+    if [ -s /var/lib/net-guard/history ]; then
+        echo "network losses while the device was running:"; tail -n 5 /var/lib/net-guard/history
+    else
+        ok "no network losses while the device was running"
+    fi
+}
+
+load_test() { # minutes
+    local end last="" now hot=0 temperature pids=() t
+    echo "Full load for $1 minutes. If the connection drops and 'meshbus-diagnose' later shows a new sudden stop,"
+    echo "the device failed the test."
+    for _ in $(seq "$(nproc)"); do (while :; do :; done) & pids+=($!); done
+    (while :; do find /usr -xdev -type f -print0 | xargs -0 cat; done >/dev/null 2>&1) & pids+=($!)
+    # shellcheck disable=SC2064
+    trap "kill ${pids[*]} 2>/dev/null" EXIT
+    end=$((SECONDS + $1 * 60))
+    while [ $SECONDS -lt $end ]; do
+        now=$(vcgencmd get_throttled | cut -d= -f2)
+        temperature=$(vcgencmd measure_temp | sed 's/[^0-9.]//g'); t=${temperature%.*}
+        [ "$t" -gt "$hot" ] && hot=$t
+        if [ "$now" != "$last" ] || [ $((SECONDS / 10 % 6)) = 0 ]; then
+            echo "$(date +%T)  power $now  $temperature C  load $(cut -d' ' -f1 /proc/loadavg)"
+        fi
+        last=$now
+        sleep 10
+    done
+    title "Result"
+    echo "hottest: $hot C"
+    power_bits "$last"
+}
+
+case ${1-} in
+    "") report ;;
+    --test)
+        [[ ${2-} =~ ^[1-9][0-9]*$ ]] || { echo "usage: meshbus-diagnose [--test MINUTES]" >&2; exit 2; }
+        load_test "$2" ;;
+    *) echo "usage: meshbus-diagnose [--test MINUTES]" >&2; exit 2 ;;
+esac
+echo
+if [ "$problems" = 0 ]; then echo "No problems found."; else echo "Problems: $problems"; exit 1; fi

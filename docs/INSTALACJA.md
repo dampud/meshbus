@@ -76,4 +76,29 @@ Home Assistant aktualizuje osobno Marketplace.
 Otwórz zakładkę **Stan**: pokazuje, co się zepsuło i co zrobić. Po zmianie routera lub hasła do Wi-Fi poczekaj ok. 12 minut.
 Urządzenie znów otworzy na 5 minut sieć `MeshBus-XXXX`.
 
+### Przycisk na obudowie
+
+Dioda przycisku miga podczas przytrzymywania. Polecenie wykona się po puszczeniu.
+
+| Przytrzymaj | Dioda | Co się stanie |
+|---|---|---|
+| 5 sekund | miga wolno | Na 15 minut otworzy się sieć `MeshBus-XXXX`. Nic się nie kasuje. |
+| 15 sekund | miga szybko | Reset fabryczny: znikają Wi-Fi, liczniki, klucze i ustawienia Meshtastic. Wraca hasło z pierwotnej etykiety. |
+
+Po 30 sekundach dioda gaśnie i nic się nie dzieje. Tak możesz się wycofać.
+
+### Urządzenie znika albo samo się restartuje
+
+Najczęściej winny jest zasilacz lub kabel.
+
+1. Gdy urządzenie zniknie, **najpierw spójrz na diody** na płytce, a dopiero potem je odłączaj:
+   - czerwona nie świeci: brak zasilania,
+   - czerwona świeci, zielona nigdy nie miga: urządzenie się zawiesiło albo nie czyta karty,
+   - czerwona świeci, zielona czasem miga: urządzenie działa, a problem jest w Wi-Fi lub routerze.
+2. Podłącz inny zasilacz **5 V / 3 A z innym kablem**, prosto do gniazdka. Ładowarka do laptopa lub konsoli ma dużo watów przy
+   9–20 V, ale urządzenie używa tylko 5 V. Sprawdź na niej wiersz `5V`.
+3. Porusz lekko wtyczką. Jeśli czerwona dioda mruga, wtyczka lub gniazdo ma luz.
+4. Zaloguj się przez SSH i uruchom `meshbus-diagnose`. Pokaże nagłe wyłączenia, spadki napięcia, błędy karty i utraty sieci.
+5. Po naprawie uruchom `meshbus-diagnose --test 30`. To pół godziny pełnego obciążenia.
+
 Jeśli zgłaszasz błąd, dołącz dziennik z **Ustawienia → Urządzenie**.

@@ -17,6 +17,7 @@ AP_PROFILE = "meshbus-setup"
 AP_ADDRESS = "10.42.0.1"
 OFFLINE_BEFORE_AP_S = 12 * 60
 AP_WINDOW_S = 5 * 60
+AP_BUTTON_S = 15 * 60
 
 
 async def run(*args: str, timeout: float = 60) -> tuple[int, str]:
@@ -44,6 +45,7 @@ class Wifi:
     def __init__(self, config: Config, run_dir: Path, serial: str, iface: str = "wlan0") -> None:
         self.config = config
         self.flag = run_dir / "ap-active"
+        self.request = run_dir / "open-setup"  # made by meshbus-button
         self.iface = iface
         self.ssid = f"MeshBus-{serial}"
         self.ap_active = False
@@ -199,7 +201,12 @@ class Wifi:
         while True:
             try:
                 now = time.monotonic()
-                if self.busy or self.ap_active or await self.online():
+                if self.request.exists() and not self.busy:
+                    self.request.unlink()
+                    if await self.start_ap():
+                        await self._ap_window(AP_BUTTON_S)
+                    offline_since = time.monotonic()
+                elif self.busy or self.ap_active or await self.online():
                     offline_since = now
                 elif not await self.saved_networks():
                     if now - started > 30:
@@ -209,11 +216,11 @@ class Wifi:
                     offline_since = time.monotonic()
             except Exception:
                 log.exception("Wi-Fi supervision failed")
-            await asyncio.sleep(10)
+            await asyncio.sleep(3)
 
-    async def _ap_window(self) -> None:
-        """Known network is missing: offer setup for a while, then try that network again."""
-        end = time.monotonic() + AP_WINDOW_S
+    async def _ap_window(self, length: float = AP_WINDOW_S) -> None:
+        """Offer setup for a while, then try the known network again."""
+        end = time.monotonic() + length
         while self.ap_active and (time.monotonic() < end or await self.ap_has_clients() or self.busy):
             await asyncio.sleep(10)
         if self.ap_active:

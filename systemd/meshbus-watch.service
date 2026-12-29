@@ -1,0 +1,14 @@
+[Unit]
+Description=Notice when the device stops without a shutdown
+
+[Service]
+ExecStart=/usr/local/sbin/meshbus-watch
+StateDirectory=meshbus-watch
+Restart=always
+RestartSec=10
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

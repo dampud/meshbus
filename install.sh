@@ -18,7 +18,7 @@ VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' meshbusd/__init__.py)
 echo "== packages"
 apt-get update -q
 apt-get install -y -q --no-install-recommends \
-    network-manager polkitd dnsmasq-base avahi-daemon iw qrencode curl ca-certificates \
+    network-manager polkitd dnsmasq-base avahi-daemon iw gpiod qrencode curl ca-certificates \
     python3-venv python3-aiohttp python3-paho-mqtt
 command -v pinctrl >/dev/null || die "pinctrl is missing: use Raspberry Pi OS, not plain Debian"
 
@@ -53,8 +53,10 @@ echo "== files"
 systemctl stop meshbusd wmbus-sx1261 meshtasticd 2>/dev/null || true
 install -m 0755 dist/meshtasticd dist/wmbusmeters dist/wmbus-sx1261 /usr/local/bin/
 install -m 0644 dist/libloragw.so /usr/local/lib/
-install -m 0755 radio/m1-reset guard/net-guard tools/meshbus-handover tools/meshbus-label \
+install -m 0755 radio/m1-reset guard/net-guard guard/meshbus-watch guard/meshbus-button \
+    tools/meshbus-handover tools/meshbus-label \
     tools/meshbus-update /usr/local/sbin/
+install -m 0755 tools/meshbus-diagnose /usr/local/bin/
 rm -rf /usr/share/meshtasticd/web && mkdir -p /usr/share/meshtasticd && cp -r dist/web /usr/share/meshtasticd/web
 install -d /opt/meshbus /var/lib/meshbus /etc/meshtasticd /etc/avahi/services /etc/polkit-1/rules.d \
     /etc/NetworkManager/conf.d /etc/NetworkManager/dnsmasq-shared.d /etc/systemd/journald.conf.d
@@ -80,6 +82,11 @@ if [ ! -s /etc/meshbus/config.json ]; then
     (umask 077; printf '{"password": "%s"}\n' "$password" >/etc/meshbus/config.json)
     chown meshbus-panel:meshbus-panel /etc/meshbus/config.json
 fi
+# The factory reset returns to this password, also when the owner has changed it in the panel.
+if [ ! -s /etc/meshbus/label-password ]; then
+    (umask 077; python3 -c 'import json; print(json.load(open("/etc/meshbus/config.json"))["password"])' \
+        >/etc/meshbus/label-password)
+fi
 serial=$(tr -d : </sys/class/net/wlan0/address | tail -c 5 | tr '[:lower:]' '[:upper:]')
 if [[ $(hostname) =~ ^(raspberrypi|meshbus)$ ]]; then  # keep a name somebody chose
     hostnamectl set-hostname "meshbus-${serial,,}"
@@ -104,7 +111,8 @@ if [ -d /etc/cloud ]; then
 fi
 
 systemctl daemon-reload
-systemctl enable meshtasticd wmbus-sx1261 meshbusd net-guard.timer avahi-daemon
+systemctl enable meshtasticd wmbus-sx1261 meshbusd net-guard.timer avahi-daemon meshbus-watch meshbus-button
+systemctl restart meshbus-watch meshbus-button  # an update does not restart the device
 if [ -t 1 ]; then  # not when the updater runs this: the password must stay out of the log
     echo
     meshbus-label

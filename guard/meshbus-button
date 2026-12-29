@@ -1,0 +1,46 @@
+#!/bin/bash
+# The button of the SenseCAP M1 (GPIO27, pressed = low) and its light (GPIO22).
+#   hold 5 s, release     open the setup network for 15 minutes, nothing is erased (slow blinking)
+#   hold 15 s, release    factory reset (fast blinking)
+#   longer than 30 s      nothing: something is leaning on the button
+set -u
+BUTTON=27 LIGHT=22
+RUN=${MESHBUS_RUN:-/run/meshbus}
+
+pressed() { [ "$(pinctrl lev $BUTTON)" = 0 ]; }
+light() { pinctrl set $LIGHT op "$1"; }
+
+hold_time() { # in tenths of a second, blinks along
+    local start now tenths=0
+    start=$(date +%s%N)
+    while pressed; do
+        now=$(date +%s%N); tenths=$(((now - start) / 100000000))
+        if [ "$tenths" -ge 300 ]; then light dl
+        elif [ "$tenths" -ge 150 ]; then if ((tenths / 2 % 2)); then light dh; else light dl; fi
+        elif [ "$tenths" -ge 50 ]; then if ((tenths / 5 % 2)); then light dh; else light dl; fi
+        fi
+        sleep 0.1
+    done
+    light dl
+    echo "$tenths"
+}
+
+handle() { # tenths
+    if [ "$1" -ge 300 ] || [ "$1" -lt 50 ]; then return; fi
+    if [ "$1" -lt 150 ]; then
+        echo "button: opening the setup network"
+        touch "$RUN/open-setup"
+    elif systemctl is-active --quiet meshbus-update.service; then
+        echo "button: no reset during an update"
+    else
+        echo "button: factory reset"
+        light dh
+        meshbus-handover --factory-reset
+    fi
+}
+
+while :; do
+    # Waits without using the processor. Fails only when the GPIO is not available: then try again later.
+    gpiomon --chip 0 --edges falling --num-events 1 $BUTTON >/dev/null || { sleep 30; continue; }
+    handle "$(hold_time)"
+done

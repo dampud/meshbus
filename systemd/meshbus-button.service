@@ -1,0 +1,11 @@
+[Unit]
+Description=Setup network and factory reset with the button
+After=meshbusd.service
+
+[Service]
+ExecStart=/usr/local/sbin/meshbus-button
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

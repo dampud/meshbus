@@ -16,8 +16,8 @@ jobs:
       - run: pip install ruff paho-mqtt meshtastic==2.7.11 pytest-homeassistant-custom-component
       - run: ruff check .
       - run: pytest -q
-      - run: tests/test_net_guard.sh && tests/test_update_script.sh
-      - run: shellcheck build.sh install.sh guard/net-guard radio/m1-reset tools/* tests/*.sh
+      - run: tests/test_net_guard.sh && tests/test_update_script.sh && tests/test_button.sh
+      - run: shellcheck build.sh install.sh guard/net-guard guard/meshbus-button radio/m1-reset tools/* tests/*.sh
   hacs:
     runs-on: ubuntu-24.04
     steps:

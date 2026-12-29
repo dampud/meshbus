@@ -15,8 +15,8 @@ Answer in the owner's language. Most owners speak Polish; the manual for them is
 3. **Meters in range mostly belong to neighbours.** Work only with the owner's own. Do not publish meter numbers.
 4. **Do not expose the device to the internet.** The panel is plain HTTP, and Meshtastic (4403, 9443) has no password. For
    access from outside, use a VPN.
-5. Ask before you restart the device, install an update, change Wi-Fi or run `meshbus-handover`. The last one erases all
-   settings. Changing Wi-Fi can cut the device off.
+5. Ask before you restart the device, install an update, change Wi-Fi or run `meshbus-handover`. The last one, like the
+   factory reset with the button, erases all settings. Changing Wi-Fi can cut the device off.
 6. The region, transmit power and duty cycle must follow local law. In Poland that is `EU_868`.
 
 On first contact, check whether the SSH and panel passwords are still the ones from the label. If the SSH password is a
@@ -93,6 +93,7 @@ Start with `checks` in `/api/state` or the **Status** page. Every check has a hi
 | Symptom | Likely cause |
 |---|---|
 | Not in the network | It opens `MeshBus-XXXX` when it knows no Wi-Fi: 2 minutes after start, or 12 minutes after it lost a known one, for 5 minutes. The panel is then `http://10.42.0.1` |
+| Disappears or restarts by itself, `stops` | Power, or it freezes. See [below](#it-disappears-or-restarts-by-itself) |
 | `meter_never` | Wrong number, or the antenna is too far away |
 | `meter_key` | Wrong or missing AES key |
 | `radio` | No telegram at all for a long time: antenna or cable |
@@ -108,8 +109,60 @@ Over SSH, without root: `systemctl status meshbusd meshtasticd wmbus-sx1261 net-
 | `wmbus-sx1261` | Receives long meter telegrams, never transmits |
 | `meshtasticd` | Mesh node; also passes short meter telegrams on |
 | `net-guard.timer` | Brings the network back, reboots as a last resort |
+| `meshbus-watch` | Notes the state every 30 s, records stops without a shutdown in `/var/lib/meshbus-watch/stops` |
+| `meshbus-button` | The button on the case: 5 s opens the setup network, 15 s is a factory reset |
 | `/etc/meshbus/config.json` | All settings and secrets. Change them through the panel or API, not by hand |
 | `/opt/meshbus` | The program. An update replaces it, so do not patch it there |
+
+### It disappears or restarts by itself
+
+Three faults look the same from outside: no power, a frozen system and lost Wi-Fi. Tell them apart first, then replace parts.
+
+**1. Look at it while it is gone**, before anybody unplugs it. The lights are on the Raspberry Pi inside.
+
+| Red light | Green light | Meaning |
+|---|---|---|
+| Off | Off | No power: supply, cable, plug or socket |
+| On | Never blinks | Frozen, or it cannot read the card |
+| On | Blinks at times | It runs: Wi-Fi or router |
+| On | Repeats a pattern of long and short blinks | It cannot start; the pattern is a Raspberry Pi error code |
+
+**2. Run the report** when it is back. It needs no root and changes nothing:
+
+```sh
+ssh USER@HOST meshbus-diagnose
+```
+
+| Finding | Meaning |
+|---|---|
+| Sudden stop, off for minutes, back by itself | The power was gone, or it failed to start. A frozen system would be restarted by the watchdog after about a minute |
+| Sudden stop, off for under a minute | A short cut or a voltage drop: loose plug, cable, supply |
+| Sudden stop, off for 1–2 minutes | Power, or frozen and restarted by the watchdog. Test the supply first, then the card |
+| Last lines contain `Journal stopped` | A normal restart: update, panel, or `net-guard` after 20 minutes without network |
+| `throttled` with `0x1` or `0x10000` | Voltage below about 4.63 V, now or since the start |
+| `throttled` with `0x4`, `0x80000` | Slowed down now, too hot since the start |
+| `mmc`, `I/O error`, `EXT4-fs error` | Memory card |
+| No sudden stops, but `network losses` | Wi-Fi or router: check the signal, channel and the router's own log |
+
+`throttled=0x0` does not clear the supply: a fast and complete cut leaves no trace, and the value starts again at every
+start. The log can also miss the last seconds.
+
+**3. Replace one thing at a time**, and note the time of each change:
+
+1. Another 5 V / 3 A supply **with its own cable**, straight into the wall. Laptop, console and phone chargers may have many
+   watts at 9–20 V, but the device uses 5 V only. Look for the `5V` line on the charger.
+2. Move the plug gently while watching the red light. If it flickers, the plug or the socket is loose.
+3. The card: write the system to a new one and install MeshBus again.
+4. Remove the radio module with the power off. If the device now stays on, the module or its slot is the fault.
+
+**4. Prove it.** `meshbus-diagnose --test 30` loads the processor and card for 30 minutes. It finds a weak supply far sooner than waiting.
+Then leave the device alone for a day. It is stable when `meshbus-diagnose` lists no new sudden stop.
+
+From another computer, this shows every gap to the second:
+
+```sh
+while :; do ping -c1 HOST >/dev/null 2>&1 && s=up || s=DOWN; [ "$s" = "$p" ] || echo "$(date '+%F %T') $s"; p=$s; sleep 1; done
+```
 
 ## Development
 
@@ -117,7 +170,7 @@ Over SSH, without root: `systemctl status meshbusd meshtasticd wmbus-sx1261 net-
 a build step), `custom_components/meshbus/` the integration, `radio/` and `patches/` the receivers, `guard/` the network
 guard, `tools/` the commands on the device.
 
-- Run `ruff check .`, `pytest`, `tests/test_net_guard.sh`, `tests/test_update_script.sh` and `shellcheck` on the scripts. CI does the same.
+- Run `ruff check .`, `pytest`, `tests/test_net_guard.sh`, `tests/test_update_script.sh`, `tests/test_button.sh` and `shellcheck` on the scripts. CI does the same.
 - Every text in the panel exists in Polish and English. The integration keeps `strings.json` and `translations/` in step.
 - `UNITS` in `meshbusd/mqtt.py` and in the integration's `sensor.py` must match.
 - Keep it working on a device that updates itself: new settings need a default in `meshbusd/config.py`, and `install.sh` must

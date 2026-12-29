@@ -49,6 +49,9 @@ more. Only the WM1303 has been tested.
 ### Giving the device to someone else
 
 `sudo meshbus-handover` removes your Wi-Fi, meters, keys, Meshtastic identity, logs and SSH keys, then powers off.
+
+The button on the case works without a password: hold it for 5 seconds to open the setup network for 15 minutes, or for 15
+seconds for a factory reset. The reset returns to the password of the original label.
 It can also set new passwords. At the next start the device opens its setup network.
 
 ## Home Assistant
@@ -112,6 +115,7 @@ keys or meter numbers. Check it yourself before you post it.
 | Symptom | Cause |
 |---|---|
 | The `MeshBus-XXXX` network does not appear | It takes 1–2 minutes after start. If a known Wi-Fi is out of reach, it opens after 12 minutes, for 5 minutes at a time. |
+| It disappears or restarts by itself | Mostly the power supply. Run `meshbus-diagnose` over SSH, then follow [the steps](AGENTS.md#it-disappears-or-restarts-by-itself). |
 | *Meter heard, but cannot be read* | Wrong or missing AES key. |
 | No meters at all | Antenna. Some meters also transmit only during working hours or every few hours. |
 | Nodes nearby, but none heard | A different network mode. `LONG_FAST` and `MEDIUM_FAST` do not hear each other. |

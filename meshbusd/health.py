@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -15,7 +16,7 @@ from .meters import Meters
 from .wifi import Wifi, run
 
 UNITS = ("meshtasticd", "wmbus-sx1261", "net-guard.timer")
-LOG_UNITS = ("meshbusd", "wmbus-sx1261", "meshtasticd", "net-guard", "NetworkManager")
+LOG_UNITS = ("meshbusd", "wmbus-sx1261", "meshtasticd", "net-guard", "NetworkManager", "meshbus-watch", "meshbus-button")
 BOOT_GRACE_S = 10 * 60
 
 
@@ -65,6 +66,9 @@ class Health:
             result.append(check("wifi", "error"))
         outages = recent_outages(Path("/var/lib/net-guard/history"))
         result.append(check("outages", "warn" if outages else "ok", outages))
+
+        stops = recent_stops(Path("/var/lib/meshbus-watch/stops"))
+        result.append(check("stops", "warn" if stops >= 3 else "ok", stops))  # unplugging it once is normal
 
         if (temperature := read_temperature()) is not None:
             result.append(check("temperature", "warn" if temperature > 75 else "ok", temperature))
@@ -121,3 +125,12 @@ def recent_outages(path: Path, days: int = 7) -> int:
         return 0
     oldest = time.strftime("%Y-%m-%d", time.localtime(time.time() - days * 86400))
     return sum(1 for line in lines if "recovered" in line and line[:10] >= oldest)
+
+
+def recent_stops(path: Path, hours: int = 24) -> int:
+    """How often the device lost power or froze lately, from meshbus-watch."""
+    try:
+        times = [json.loads(line)["time"] for line in path.read_text().splitlines()]
+    except (OSError, ValueError, KeyError):
+        return 0
+    return sum(1 for t in times if t > time.time() - hours * 3600)

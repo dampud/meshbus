@@ -1,0 +1,103 @@
+#!/usr/bin/python3
+"""Notes how the device is doing every 30 s, so a sudden stop leaves a trace.
+
+A clean shutdown removes the note. A note from an earlier start therefore means that the power went away or the
+system froze. It is then added to `stops`, together with how long the device had run and how long it was off.
+"""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STATE = Path(os.environ.get("STATE_DIRECTORY", "/var/lib/meshbus-watch"))
+SYNCED = Path(os.environ.get("MESHBUS_SYNCED", "/run/systemd/timesync/synchronized"))
+INTERVAL_S = 30
+KEEP = 50
+
+
+def vcgencmd(*args):
+    try:
+        out = subprocess.run(["vcgencmd", *args], capture_output=True, text=True, timeout=5, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return out.strip().rpartition("=")[2]
+
+
+def uptime():
+    return float(Path("/proc/uptime").read_text().split()[0])
+
+
+def note(boot):
+    memory = dict(line.split(":", 1) for line in Path("/proc/meminfo").read_text().splitlines())
+    return {
+        "boot": boot, "time": round(time.time()), "uptime": round(uptime()), "synced": SYNCED.exists(),
+        "power": vcgencmd("get_throttled"), "temperature": vcgencmd("measure_temp"),
+        "load": os.getloadavg()[0], "free_mb": int(memory["MemAvailable"].split()[0]) // 1024,
+    }
+
+
+def write(path, text):
+    """Survives a power cut: the old or the new content, never half of it."""
+    new = path.with_suffix(".new")
+    with open(new, "w") as file:
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+    new.replace(path)
+
+
+def read_stops(path):
+    stops = []
+    try:
+        for line in path.read_text().splitlines():
+            stops.append(json.loads(line))
+    except (OSError, ValueError):
+        pass
+    return stops
+
+
+def write_stops(path, stops):
+    write(path, "".join(json.dumps(stop) + "\n" for stop in stops[-KEEP:]))
+
+
+def main():
+    os.umask(0o022)
+    last, stops_file = STATE / "last", STATE / "stops"
+    boot = Path("/proc/sys/kernel/random/boot_id").read_text().strip()
+    pending = False
+    try:
+        previous = json.loads(last.read_text())
+    except (OSError, ValueError):
+        previous = {}
+    if previous and previous.get("boot") != boot:
+        stop = {k: v for k, v in previous.items() if k != "boot"}
+        stop |= {"off": None, "reset": vcgencmd("get_rsts")}
+        write_stops(stops_file, [*read_stops(stops_file), stop])
+        pending = previous.get("synced", False)
+        print(f"the device stopped without a shutdown after running {previous.get('uptime')} s: {json.dumps(stop)}",
+              flush=True)
+
+    def finish(*_):
+        last.unlink(missing_ok=True)
+        sys.exit(0)
+
+    signal.signal(signal.SIGTERM, finish)
+    signal.signal(signal.SIGINT, finish)
+    while True:
+        write(last, json.dumps(note(boot)))
+        if pending and SYNCED.exists():  # without a clock on board, the time off is only known now
+            stops = read_stops(stops_file)
+            if stops:
+                stops[-1]["off"] = max(0, round(time.time() - uptime() - stops[-1]["time"]))
+                write_stops(stops_file, stops)
+                print(f"it was off for about {stops[-1]['off']} s", flush=True)
+            pending = False
+        time.sleep(INTERVAL_S)
+
+
+if __name__ == "__main__":
+    main()
