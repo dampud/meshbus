@@ -50,6 +50,19 @@ async def fetch_latest() -> dict[str, str]:
     return {"version": version, "url": f"https://github.com/dampud/meshbus/releases/tag/v{version}"}
 
 
+async def fetch_patiently(tries: int = 5, pause_s: float = 8) -> dict[str, str]:
+    """Like fetch_latest, but a short outage of GitHub does not end the update."""
+    for left in range(tries - 1, -1, -1):
+        try:
+            return await fetch_latest()
+        except (aiohttp.ClientError, TimeoutError, OSError) as error:
+            print(f"cannot ask GitHub for the newest release: {error!r}", file=sys.stderr)
+            if not left:
+                sys.exit(1)
+        await asyncio.sleep(pause_s)
+    raise AssertionError
+
+
 class Updater:
     def __init__(self, config: Config, status_file: Path = STATUS_FILE) -> None:
         self.config, self.status_file = config, status_file
@@ -123,7 +136,7 @@ class Updater:
 
 
 if __name__ == "__main__":  # used by meshbus-update: prints the version to install, if there is one
-    newest = asyncio.run(fetch_latest())["version"]
+    newest = asyncio.run(fetch_patiently())["version"]
     if parse(newest) <= parse(VERSION):
         sys.exit("no newer release")
     print(newest)

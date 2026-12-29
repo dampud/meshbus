@@ -64,3 +64,19 @@ async def test_check_survives_no_network(updater, monkeypatch):
     monkeypatch.setattr(updates, "fetch_latest", fail)
     await updater.check()
     assert updater.state()["error"] and updater.state()["checked"] is None
+
+
+async def test_short_outage_does_not_end_the_update(monkeypatch):
+    answers = [TimeoutError(), OSError(), {"version": "9.0.0", "url": "u"}]
+
+    async def fetch():
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(updates, "fetch_latest", fetch)
+    assert (await updates.fetch_patiently(pause_s=0))["version"] == "9.0.0"
+    answers[:] = [TimeoutError(), TimeoutError()]
+    with pytest.raises(SystemExit):
+        await updates.fetch_patiently(tries=2, pause_s=0)
