@@ -1,0 +1,29 @@
+#!/bin/bash
+# Gives a script or an AI agent on this computer access to a MeshBus, without telling it the password.
+#   tools/meshbus-pair meshbus-XXXX.local
+# Run it yourself. It asks for the panel password and keeps only an access token.
+set -euo pipefail
+host=${1:?usage: meshbus-pair <address of the device>}
+command -v python3 >/dev/null || { echo "python3 is missing" >&2; exit 1; }
+read -rsp "Panel password of $host: " password; echo
+answer=$(PASSWORD=$password python3 -c 'import json, os; print(json.dumps({"password": os.environ["PASSWORD"]}))' |
+    curl -sS --max-time 20 -H "X-Requested-With: meshbus" -H "Content-Type: application/json" --data-binary @- "http://$host/api/pair")
+directory=${XDG_CONFIG_HOME:-$HOME/.config}/meshbus
+mkdir -p "$directory"; chmod 700 "$directory"
+ANSWER=$answer python3 - "$directory" "$host" <<'PY'
+import json
+import os
+import sys
+
+try:
+    answer = json.loads(os.environ["ANSWER"])
+except ValueError:
+    sys.exit("This address does not answer like a MeshBus.")
+if "token" not in answer:
+    sys.exit({"err_password": "Wrong password.", "err_wait": "Too many attempts. Wait a minute."}.get(
+        answer.get("error"), "The device refused."))
+path = os.path.join(sys.argv[1], "curl-" + answer["serial"])
+with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+    file.write(f'header = "Authorization: Bearer {answer["token"]}"\nheader = "X-Requested-With: meshbus"\n')
+print(f"Done. Test it:\n  curl -sK {path} http://{sys.argv[2]}/api/state")
+PY

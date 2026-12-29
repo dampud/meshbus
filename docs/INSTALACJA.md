@@ -10,6 +10,7 @@ Instrukcja dla osoby, która dostała gotowe urządzenie z etykietą.
 4. Strona otworzy się sama. Jeśli nie, wpisz w przeglądarce `http://10.42.0.1`.
 5. Wybierz domowe Wi-Fi, wpisz hasło i naciśnij **Połącz**. Sieć `MeshBus-XXXX` zniknie.
 6. Wróć do domowego Wi-Fi i otwórz `http://meshbus-XXXX.local`. Zaloguj się hasłem z etykiety.
+7. Zmień hasła na własne: panelu w **Ustawienia → Urządzenie**, serwisowe poleceniem `ssh -t LOGIN@meshbus-XXXX.local passwd`.
 
 Jeśli po 2 minutach sieć `MeshBus-XXXX` pojawi się znowu, hasło do Wi-Fi było błędne. Powtórz kroki 3–5.
 
@@ -42,6 +43,27 @@ Panel ma zakładkę **Home Assistant** z przyciskami, które prowadzą przez te 
 3. Uruchom Home Assistant ponownie.
 4. Wejdź w **Ustawienia → Urządzenia oraz usługi**. Urządzenie będzie w sekcji *Wykryto*. Wpisz hasło z etykiety.
 5. Jeśli się nie pojawi, dodaj integrację MeshBus ręcznie i podaj adres IP z panelu.
+
+## Pomoc agenta AI (np. Claude)
+
+W repozytorium jest plik [AGENTS.md](../AGENTS.md). Mówi agentowi, jak połączyć się z urządzeniem, co mu wolno i jak szukać usterek.
+
+1. Na komputerze w tej samej sieci pobierz repozytorium i uruchom w nim Claude Code:
+   ```sh
+   git clone https://github.com/dampud/meshbus
+   cd meshbus
+   claude
+   ```
+2. W drugim oknie terminala, w tym samym katalogu, daj agentowi dostęp do panelu. Hasło wpisujesz sam, agent go nie zobaczy:
+   ```sh
+   tools/meshbus-pair meshbus-XXXX.local
+   ```
+3. Napisz, czego potrzebujesz, na przykład:
+   - „Sprawdź, czy moje urządzenie MeshBus działa”.
+   - „Pomóż mi znaleźć i dodać mój wodomierz”.
+   - „Połącz MeshBus z moim Home Assistant i zrób alert, gdy przestanie nadawać”.
+
+Haseł i kluczy AES nie wklejaj do rozmowy. Wpisuj je w panelu albo w Home Assistant.
 
 ## Aktualizacje
 

@@ -7,7 +7,7 @@ Turns a retired SenseCAP M1 (Helium) hotspot into two things at once:
 
 It needs no extra hardware and no RTL-SDR stick. [Instrukcja po polsku](docs/INSTALACJA.md)
 
-> **Status: 0.2.4, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
+> **Status: 0.2.5, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
 > (WM1303, EU868). The setup network, the handover script and updates pass automated tests but are new on real hardware.
 
 ## What you get
@@ -49,7 +49,7 @@ more. Only the WM1303 has been tested.
 ### Giving the device to someone else
 
 `sudo meshbus-handover` removes your Wi-Fi, meters, keys, Meshtastic identity, logs and SSH keys, then powers off.
-At the next start the device opens its setup network. The label stays valid.
+It can also set new passwords. At the next start the device opens its setup network.
 
 ## Home Assistant
 
@@ -80,6 +80,12 @@ The panel lists every meter in range. Pick the number printed on yours. Many met
 supplier provides the AES key, usually on request.
 
 The neighbours' meters appear in the list by number only. Their readings are neither decoded nor stored nor sent on.
+
+## Using an AI agent
+
+[AGENTS.md](AGENTS.md) tells an agent such as Claude how to reach the device, what it may do and how to find faults. Clone
+this repository, start the agent in it and describe what you want. `tools/meshbus-pair` gives it access to the panel
+without showing it the password.
 
 ## Updates
 
