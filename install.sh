@@ -85,7 +85,8 @@ if [[ $(hostname) =~ ^(raspberrypi|meshbus)$ ]]; then  # keep a name somebody ch
     hostnamectl set-hostname "meshbus-${serial,,}"
     sed -i "s/^127\.0\.1\.1.*/127.0.1.1\tmeshbus-${serial,,}/" /etc/hosts
 fi
-raspi-config nonint do_wifi_country "$COUNTRY"
+# Not worth stopping for. On a system with a desktop it also reports an error without a graphical session.
+raspi-config nonint do_wifi_country "$COUNTRY" || echo "note: the Wi-Fi country may not be set"
 # Etc/UTC and Europe/London are what the system image comes with: take the first zone of the country instead.
 if [[ $(timedatectl show -p Timezone --value) =~ ^(Etc/UTC|Europe/London)$ ]]; then
     zone=$(awk -v country="$COUNTRY" '$1 == country { print $3; exit }' /usr/share/zoneinfo/zone.tab)
