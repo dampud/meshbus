@@ -30,3 +30,4 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: meshbus-*
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') }}
