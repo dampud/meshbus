@@ -46,6 +46,7 @@ class Panel:
             web.get("/", self.index), web.get("/api/info", self.info),
             web.post("/api/login", self.login), web.post("/api/logout", self.logout), web.post("/api/pair", self.pair),
             web.get("/api/state", self.state), web.get("/api/heard", self.heard),
+            web.post("/api/area", self.area_set),
             web.post("/api/meters", self.meter_set), web.delete("/api/meters/{id}", self.meter_delete),
             web.get("/api/wifi", self.wifi_status), web.post("/api/wifi", self.wifi_join),
             web.get("/api/wifi/networks", self.wifi_networks),
@@ -170,7 +171,7 @@ class Panel:
         checks = await self.health.checks()
         return web.json_response({
             "serial": self.serial, "version": VERSION, "name": self.config.data["name"],
-            "meters": self.meters.state(), "checks": checks,
+            "meters": self.meters.state(), "area": self.meters.area.state(), "checks": checks,
             "problem": any(c["level"] == "error" for c in checks),
             "update": self.updater.state(), "region": self.config.data["mesh_region"],
             "home_assistant": {
@@ -182,6 +183,10 @@ class Panel:
 
     async def heard(self, request: web.Request) -> web.Response:
         return web.json_response(self.meters.heard_list())
+
+    async def area_set(self, request: web.Request) -> web.Response:
+        self.meters.area.set_enabled((await self._body(request)).get("enabled") is True)
+        return web.json_response(self.meters.area.state())
 
     async def meter_set(self, request: web.Request) -> web.Response:
         meter = self.config.set_meter(await self._body(request))

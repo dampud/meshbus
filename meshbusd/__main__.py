@@ -59,7 +59,8 @@ async def main() -> None:
     stop = asyncio.Event()
     for name in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(name, stop.set)
-    jobs = [asyncio.create_task(meters.run()), asyncio.create_task(updater.supervise())]
+    jobs = [asyncio.create_task(meters.run()), asyncio.create_task(meters.area.run()),
+            asyncio.create_task(updater.supervise())]
     if os.environ.get("MESHBUS_MANAGE_WIFI", "1") == "1":
         jobs.append(asyncio.create_task(wifi.supervise()))
     stopping = asyncio.create_task(stop.wait())

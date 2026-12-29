@@ -68,7 +68,8 @@ async def test_access(box):
                              ("GET", "wifi"), ("POST", "wifi"), ("GET", "wifi/networks"), ("GET", "mesh"),
                              ("POST", "mesh"), ("GET", "mqtt"), ("POST", "mqtt"), ("GET", "log"), ("GET", "update"),
                              ("POST", "update"), ("POST", "update/check"), ("POST", "update/install"),
-                             ("POST", "restart"), ("POST", "name"), ("POST", "password"), ("POST", "label")]:
+                             ("POST", "restart"), ("POST", "name"), ("POST", "password"), ("POST", "label"),
+                             ("POST", "area")]:
             async with session.request(method, url + path, json={}, headers=HEADERS) as r:
                 assert r.status == 401, path
         async with session.post(url + "login", json={"password": "label-password"}) as r:
@@ -209,7 +210,24 @@ async def test_home_assistant(hass, box, monkeypatch):
     # A new name in the panel reaches the device page.
     box.config.set_name("Strych")
     await poll()
-    assert dr.async_get(hass).async_get_device(identifiers={("meshbus", "AB12")}).name == "Strych"
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    device = next(d for d in devices if ("meshbus", "AB12") in d.identifiers)
+    assert device.name == "Strych"
+    assert next(d for d in devices if d.name == "Prad").via_device_id == device.id
+
+    # Area statistics appear once the owner turns them on, and have values after the first window.
+    assert not registry.async_get_entity_id("sensor", "meshbus", "AB12_area_count")
+    box.meters.area.set_enabled(True)
+    await poll()
+    count = registry.async_get_entity_id("sensor", "meshbus", "AB12_area_count")
+    assert hass.states.get(count).state == "unavailable"
+    for value in (10, 10.5):
+        box.meters.area.accept("izar", "1", value)
+    box.meters.area.close_window()
+    await poll()
+    assert hass.states.get(count).state == "1"
+    used = registry.async_get_entity_id("sensor", "meshbus", "AB12_area_consumption_m3")
+    assert hass.states.get(used).state == "unknown"
 
     # The device offers an update and Home Assistant starts it.
     update = registry.async_get_entity_id("update", "meshbus", "AB12_software")

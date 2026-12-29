@@ -88,6 +88,23 @@
         "name": "Restart"
       }
     },
+    "sensor": {
+      "area_count": {
+        "name": "Water meters in range"
+      },
+      "area_total_m3": {
+        "name": "Area water: sum of readings"
+      },
+      "area_mean_m3": {
+        "name": "Area water: mean reading"
+      },
+      "area_median_m3": {
+        "name": "Area water: median reading"
+      },
+      "area_consumption_m3": {
+        "name": "Area water: used in 2 hours"
+      }
+    },
     "update": {
       "software": {
         "name": "Software"

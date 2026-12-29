@@ -20,6 +20,12 @@ Jeśli po 2 minutach sieć `MeshBus-XXXX` pojawi się znowu, hasło do Wi-Fi by�
 3. Wpisz nazwę i klucz AES. Klucz podaje dostawca prądu, wody lub gazu, zwykle na wniosek. Jeśli licznik nie szyfruje
    danych, zostaw to pole puste.
 
+### Statystyki okolicy
+
+W zakładce **Liczniki** możesz włączyć **Woda w okolicy**. MeshBus co 2 godziny policzy, ile wodomierzy w zasięgu da się
+odczytać, jaka jest suma, średnia i mediana ich stanów oraz ile wody zużyto w 2 godziny. Wyniki pojawią się też w Home
+Assistant. Urządzenie nie pokazuje, nie zapisuje i nie wysyła odczytów pojedynczych liczników.
+
 ## Meshtastic
 
 1. Otwórz zakładkę **Meshtastic** i naciśnij **Wczytaj ustawienia**.
@@ -31,8 +37,7 @@ Jeśli po 2 minutach sieć `MeshBus-XXXX` pojawi się znowu, hasło do Wi-Fi by�
 Panel ma zakładkę **Home Assistant** z przyciskami, które prowadzą przez te same kroki.
 
 1. Otwórz **Ustawienia → Marketplace**, naciśnij **Dodaj z linku** i wklej `https://github.com/dampud/meshbus`.
-   W Home Assistant starszym niż 2026.11 zamiast Marketplace jest [HACS](https://hacs.xyz): menu z trzema kropkami,
-   **Niestandardowe repozytoria**, typ *Integracja*.
+   Marketplace jest częścią Home Assistant od wersji 2026.11.
 2. Otwórz **MeshBus** i naciśnij **Pobierz**.
 3. Uruchom Home Assistant ponownie.
 4. Wejdź w **Ustawienia → Urządzenia oraz usługi**. Urządzenie będzie w sekcji *Wykryto*. Wpisz hasło z etykiety.

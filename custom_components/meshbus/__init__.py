@@ -10,6 +10,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import Client
 from .const import DOMAIN
 from .coordinator import Coordinator, MeshBusEntry
+from .entity import box_info
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR, Platform.UPDATE]
 
@@ -20,6 +21,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: MeshBusEntry) -> bool:
     coordinator = Coordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    # Meters point at this device, so it has to exist before them.
+    coordinator.box_device_id = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **box_info(coordinator)
+    ).id
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

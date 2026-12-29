@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from .area import Area
 from .config import Config
 from .wmbus import Telegram, parse_line
 
@@ -30,6 +31,7 @@ class Meters:
         self.config = config
         self.run_dir = run_dir
         self.binary = binary
+        self.area = Area(config, binary)
         self.heard: dict[str, dict[str, Any]] = {}
         self.readings: dict[str, dict[str, Any]] = {}
         self.times: dict[str, deque[float]] = {}
@@ -50,6 +52,7 @@ class Meters:
         self.radio_last[telegram.radio] = now
         self.radio_count[telegram.radio] = self.radio_count.get(telegram.radio, 0) + 1
         self._note_heard(telegram, now)
+        self.area.feed(telegram.data, telegram.rtlwmbus())
         if telegram.id not in {m["id"] for m in self.config.data["meters"]}:
             return
         # Both radios usually catch the same telegram.

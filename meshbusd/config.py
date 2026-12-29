@@ -19,6 +19,7 @@ DEFAULTS: dict[str, Any] = {
     "mqtt": {"enabled": False, "host": "", "port": 1883, "username": "", "password": ""},
     "meters": [],         # {"name", "id", "driver", "key"}
     "auto_update": False,
+    "area_stats": False,  # anonymous totals of the water meters in range
     "mesh_region": "",    # as last seen, because asking meshtasticd interrupts its other clients
 }
 

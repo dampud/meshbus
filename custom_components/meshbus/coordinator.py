@@ -28,6 +28,7 @@ class Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Set up polling."""
         super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=UPDATE_INTERVAL)
         self.client = client
+        self.box_device_id = ""
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -50,7 +51,9 @@ class Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _note_changes(self, data: dict[str, Any]) -> None:
         """Show a new version or name on the device page."""
         registry = dr.async_get(self.hass)
-        device = registry.async_get_device(identifiers={(DOMAIN, str(self.config_entry.unique_id))})
+        mine = (DOMAIN, str(self.config_entry.unique_id))
+        entries = dr.async_entries_for_config_entry(registry, self.config_entry.entry_id)
+        device = next((d for d in entries if mine in d.identifiers), None)
         if device and (device.sw_version, device.name) != (data["version"], self._name(data)):
             registry.async_update_device(device.id, sw_version=data["version"], name=self._name(data))
 

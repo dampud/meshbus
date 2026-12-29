@@ -7,7 +7,7 @@ Turns a retired SenseCAP M1 (Helium) hotspot into two things at once:
 
 It needs no extra hardware and no RTL-SDR stick. [Instrukcja po polsku](docs/INSTALACJA.md)
 
-> **Status: 0.2.3, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
+> **Status: 0.2.4, early.** The installer, panel and both receivers have run on one cleanly installed SenseCAP M1
 > (WM1303, EU868). The setup network, the handover script and updates pass automated tests but are new on real hardware.
 
 ## What you get
@@ -53,10 +53,10 @@ At the next start the device opens its setup network. The label stays valid.
 
 ## Home Assistant
 
-[![Add to Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dampud&repository=meshbus&category=integration)
+[![Add to Home Assistant](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=dampud&repository=meshbus&category=integration)
 
 1. Use the button, or open **Settings → Marketplace → Add from link** and enter `https://github.com/dampud/meshbus`.
-   Before Home Assistant 2026.11 the Marketplace is [HACS](https://hacs.xyz): three-dot menu, **Custom repositories**.
+   The Marketplace is part of Home Assistant 2026.11 and later.
 2. Download **MeshBus** there and restart Home Assistant.
 3. The device shows up under **Settings → Devices & services → Discovered**. Enter the password from the label. Add
    meters under **Configure**.
@@ -64,6 +64,9 @@ At the next start the device opens its setup network. The label stays valid.
 - `binary_sensor.…_problem` turns on when a check fails or the device cannot be reached.
 - `update.…_software` offers new versions of the device software and installs them. The Marketplace updates the integration itself.
 - `button.…_restart` restarts the device.
+- **Area statistics** (off by default, turn them on in the panel under **Meters**): the number of readable water meters in
+  range, the sum, mean and median of their readings, and the water used in 2 hours. Only these totals leave the device;
+  readings of single meters are not shown, stored or sent.
 - [An alert blueprint](blueprints/automation/meshbus/alert.yaml) sends a message about it.
 - For the mesh itself, use the official [Meshtastic integration](https://github.com/meshtastic/home-assistant). It
   discovers this device too.
