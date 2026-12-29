@@ -55,7 +55,8 @@ report() {
     if [ "$dips" -gt 0 ]; then bad "low voltage reported $dips times in 7 days"; fi
 
     title "Sudden stops (no clean shutdown)"
-    if stops; then ok "none recorded"; else bad "see above. Did somebody unplug it? If not, test the power supply first"; fi
+    if [ ! -d "$STATE" ]; then echo "not recorded: meshbus-watch is not installed here, update MeshBus"
+    elif stops; then ok "none recorded"; else bad "see above. Did somebody unplug it? If not, test the power supply first"; fi
 
     title "Starts of the system"
     journalctl --list-boots --no-pager 2>/dev/null | tail -n 8
