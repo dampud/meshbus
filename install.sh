@@ -45,7 +45,7 @@ for program in meshtasticd wmbusmeters wmbus-sx1261; do
 done
 
 echo "== users"
-for user in meshbus meshbus-radio meshtasticd; do
+for user in meshbus-panel meshbus-radio meshtasticd; do
     id "$user" >/dev/null 2>&1 || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$user"
 done
 
@@ -72,12 +72,12 @@ install -m 0644 etc/meshbus.avahi.xml /etc/avahi/services/meshbus.service
 install -m 0644 systemd/*.service guard/net-guard.service guard/net-guard.timer /etc/systemd/system/
 
 echo "== settings"
-install -d -o meshbus -g meshbus -m 0700 /etc/meshbus
+install -d -o meshbus-panel -g meshbus-panel -m 0700 /etc/meshbus
 if [ ! -s /etc/meshbus/config.json ]; then
     # No look-alike characters: the password is typed from a label.
     password=$(python3 -c 'import secrets; print("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(12)))')
     (umask 077; printf '{"password": "%s"}\n' "$password" >/etc/meshbus/config.json)
-    chown meshbus:meshbus /etc/meshbus/config.json
+    chown meshbus-panel:meshbus-panel /etc/meshbus/config.json
 fi
 serial=$(tr -d : </sys/class/net/wlan0/address | tail -c 5 | tr '[:lower:]' '[:upper:]')
 hostnamectl set-hostname "meshbus-${serial,,}"

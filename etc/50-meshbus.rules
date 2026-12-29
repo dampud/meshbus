@@ -1,6 +1,6 @@
 // The panel runs without root. Let it manage network connections.
 polkit.addRule(function (action, subject) {
-    if (subject.user === "meshbus" && action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
+    if (subject.user === "meshbus-panel" && action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
         return polkit.Result.YES;
     }
 });

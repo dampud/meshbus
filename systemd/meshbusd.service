@@ -4,8 +4,8 @@ After=NetworkManager.service dbus.service
 Wants=NetworkManager.service
 
 [Service]
-User=meshbus
-Group=meshbus
+User=meshbus-panel
+Group=meshbus-panel
 SupplementaryGroups=video systemd-journal
 WorkingDirectory=/opt/meshbus
 ExecStart=/opt/meshbus/venv/bin/python -m meshbusd
