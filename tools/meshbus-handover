@@ -30,6 +30,12 @@ nohup bash -c '
     sleep 1
     nmcli -t -f UUID,TYPE connection show | sed -n "s/:802-11-wireless$//p" | xargs -r -n1 nmcli connection delete
     grep -lsE "^\s*wifis:" /etc/netplan/*.yaml | xargs -r rm -f
-    rm -f /boot/firmware/network-config /boot/firmware/user-data
-    sync; systemctl poweroff' >/dev/null 2>&1 &
+    # Raspberry Pi Imager passes the Wi-Fi password through cloud-init, which keeps its own copies.
+    # It is switched off first: without its state it would set the system up again at the next start.
+    if [ -d /etc/cloud ]; then touch /etc/cloud/cloud-init.disabled; fi
+    rm -rf /var/lib/cloud /var/log/cloud-init*
+    rm -f /boot/firmware/network-config /boot/firmware/user-data /boot/firmware/firstrun.sh \
+        /boot/firmware/custom.toml /boot/firmware/wpa_supplicant.conf
+    # Tell the card to drop the freed blocks, so deleted passwords are harder to recover.
+    sync; fstrim -a; sync; systemctl poweroff' >/dev/null 2>&1 &
 echo "The device turns itself off in a moment. Unplug it when the green light stops."
