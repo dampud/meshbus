@@ -147,6 +147,9 @@ ssh USER@HOST meshbus-diagnose
 `throttled=0x0` does not clear the supply: a fast and complete cut leaves no trace, and the value starts again at every
 start. The log can also miss the last seconds.
 
+Two starts within a few seconds, the first one cut off, mean that the power came back unsteadily: a plug with poor contact, or a
+supply that switches itself off and tries again.
+
 **3. Replace one thing at a time**, and note the time of each change:
 
 1. Another 5 V / 3 A supply **with its own cable**, straight into the wall. Laptop, console and phone chargers may have many

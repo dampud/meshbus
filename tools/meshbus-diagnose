@@ -3,6 +3,7 @@
 #   meshbus-diagnose              report on power, sudden stops, card, heat and network
 #   meshbus-diagnose --test 30    30 minutes of full load, then a verdict
 set -u
+PATH=$PATH:/usr/sbin:/sbin  # iw is there, and SSH commands do not look in it
 STATE=${MESHBUS_WATCH_STATE:-/var/lib/meshbus-watch}
 problems=0
 title() { printf '\n== %s\n' "$*"; }
