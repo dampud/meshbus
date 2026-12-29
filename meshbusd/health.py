@@ -23,11 +23,6 @@ def check(name: str, level: str, detail: Any = "") -> dict[str, Any]:
     return {"id": name, "level": level, "detail": detail}
 
 
-def throttled_level(value: int) -> str:
-    """Bits 0-3: happening now. Bits 16-19: happened since boot."""
-    return "error" if value & 0x1 else "warn" if value & 0x50005 else "ok"
-
-
 class Health:
     def __init__(self, config: Config, meters: Meters, wifi: Wifi, mesh: Mesh) -> None:
         self.config, self.meters, self.wifi, self.mesh = config, meters, wifi, mesh
@@ -71,9 +66,6 @@ class Health:
         outages = recent_outages(Path("/var/lib/net-guard/history"))
         result.append(check("outages", "warn" if outages else "ok", outages))
 
-        code, out = await run("vcgencmd", "get_throttled", timeout=5) if which("vcgencmd") else (1, "")
-        if code == 0 and (match := re.search(r"0x([0-9a-fA-F]+)", out)):
-            result.append(check("power", throttled_level(int(match[1], 16)), out.split("=")[-1]))
         if (temperature := read_temperature()) is not None:
             result.append(check("temperature", "warn" if temperature > 75 else "ok", temperature))
         disk = os.statvfs("/")
@@ -86,7 +78,9 @@ class Health:
         lines = [f"MeshBus {VERSION} device log", time.strftime("%Y-%m-%d %H:%M:%S %z"), ""]
         _, uname = await run("uname", "-a", timeout=5)
         _, uptime = await run("uptime", timeout=5)
-        lines += [uname, uptime, "", "== checks"]
+        # Not a check: this board reports short voltage dips with a proper supply too, and keeps working.
+        _, power = await run("vcgencmd", "get_throttled", timeout=5)
+        lines += [uname, uptime, power, "", "== checks"]
         for item in await self.checks():
             detail = "" if item["id"].startswith("meter") else item["detail"]
             lines.append(f"{item['level']:5} {item['id']} {detail}")
@@ -110,10 +104,6 @@ class Health:
         text = re.sub(r"(?i)(ssid[ =:'\"]+)[^'\"\n]+", r"\1<removed>", text)
         text = re.sub(r"(?i)(connection '|profile \")[^'\"\n]+", r"\1<removed>", text)
         return re.sub(r"(?i)\b(lat\w*|lon\w*|alt\w*)([ =:]+)-?\d[\d.]*", r"\1\2<removed>", text)
-
-
-def which(name: str) -> bool:
-    return any(os.access(Path(p) / name, os.X_OK) for p in os.environ.get("PATH", "").split(":") if p)
 
 
 def read_temperature() -> int | None:

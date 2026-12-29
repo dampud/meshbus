@@ -7,7 +7,6 @@ import stat
 import pytest
 
 from meshbusd.config import Config, Invalid
-from meshbusd.health import throttled_level
 from meshbusd.meters import Meters
 from meshbusd.mqtt import describe
 from meshbusd.wifi import split_terse
@@ -122,9 +121,6 @@ def test_field_description():
 def test_nmcli_escaping():
     assert split_terse(r"yes:My\:Net\\work:70") == ["yes", r"My:Net\work", "70"]
 
-
-def test_throttled():
-    assert [throttled_level(v) for v in (0, 0x50000, 0x1, 0x50005)] == ["ok", "warn", "error", "error"]
 
 
 BINARY = os.environ.get("WMBUSMETERS") or shutil.which("wmbusmeters")
